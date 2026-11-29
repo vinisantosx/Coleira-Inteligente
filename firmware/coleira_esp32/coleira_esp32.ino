@@ -12,7 +12,8 @@
   Placa: "ESP32 Dev Module" (pacote esp32 da Espressif 2.x ou 3.x)
 
   Estrutura no Firestore:
-    pets/{PET_ID}        <- estado atual (escrito pela coleira)
+    pareamento/{codigo}  <- a coleira registra o UID; o tutor digita o codigo no site
+    pets/{PET_ID}        <- estado atual (escrito pela coleira, so quando muda + a cada 5 min)
     config/area          <- casa, raio e, se desenhada, o poligono (escrito pelo site)
     perfis/{PET_ID}      <- campo "perdido" (modo pet perdido, ligado pelo site)
     saude/{PET_ID}_{data} <- resumo do dia: distancia, minutos ativos, batimento em repouso
@@ -36,6 +37,33 @@
 #include <Preferences.h>
 #include "config.h"
 #include "certificados.h"
+#include "provisionamento.h"
+void conferirPareamento();   // definida mais abaixo
+
+// --- Ritmo de envio (economiza a cota do Firebase: ~400 a 500 gravacoes por dia por coleira) ---
+// O estado vai para o Firebase so quando algo muda, mais um "estou viva" a cada 5 min.
+// Para mudar, defina no config.h. (INTERVALO_ENVIO_MS e INTERVALO_CONFIG_MS antigos sao ignorados.)
+#ifndef INTERVALO_VIVA_MS
+#define INTERVALO_VIVA_MS     300000UL   // "estou viva": estado ao menos a cada 5 min
+#endif
+#ifndef MOVER_ENVIO_M
+#define MOVER_ENVIO_M             30.0   // andou 30 m desde o ultimo envio
+#endif
+#ifndef ENVIO_MIN_MS
+#define ENVIO_MIN_MS           30000UL   // em casa, andando: no maximo 1 envio a cada 30 s
+#endif
+#ifndef ENVIO_MIN_FORA_MS
+#define ENVIO_MIN_FORA_MS      15000UL   // fora da area ou modo perdido: a cada 15 s se estiver andando
+#endif
+#ifndef INTERVALO_AREA_MS
+#define INTERVALO_AREA_MS     300000UL   // busca a area segura a cada 5 min
+#endif
+#ifndef INTERVALO_PERDIDO_MS
+#define INTERVALO_PERDIDO_MS   60000UL   // confere o modo pet perdido a cada 1 min
+#endif
+#ifndef INTERVALO_RESUMO_MS
+#define INTERVALO_RESUMO_MS  1800000UL   // resumo de saude do dia a cada 30 min (e na virada do dia)
+#endif
 
 // ------------------------------------------------ estado compartilhado
 struct Estado {
@@ -383,7 +411,9 @@ void atualizarLED() {
   unsigned long t = millis();
   bool ligado;
   unsigned long c = t % 700;
-  if (perdido)   ligado = c < 70 || (c > 140 && c < 210); // pisca-pisca duplo sem parar: modo perdido
+  if (emConfiguracao)            ligado = (t / 1000) % 2;                       // devagar: rede Vitalar-XXXX aberta
+  else if (aguardandoPareamento) ligado = (t % 2000) < 80 || ((t % 2000) > 240 && (t % 2000) < 320);  // 2 piscadas: falta parear
+  else if (perdido)   ligado = c < 70 || (c > 140 && c < 210); // pisca-pisca duplo sem parar: modo perdido
   else if (fora) ligado = (t / 150) % 2;               // pisca rapido: "estou fora de casa"
   else if (!fix) ligado = (t % 2000) < 40;             // procurando satelites
   else           ligado = (t % 5000) < 40;             // ok, em casa
@@ -392,16 +422,25 @@ void atualizarLED() {
 
 // ================================================= NUCLEO 0 (rede)
 bool conectarWiFi() {
+  static int falhas = 0;
+  if (pedirPortal) { pedirPortal = false; abrirPortal(5 * 60000UL); }
   if (WiFi.status() == WL_CONNECTED) return true;
+  // sem Wi-Fi salvo: abre a rede de configuracao ate alguem configurar
+  if (!wifiSsid.length()) { abrirPortal(0); return false; }
+  // ligou e nunca conseguiu conectar (senha trocada, roteador novo): abre a configuracao por 5 min
+  if (!jaConectou && falhas >= 6) { falhas = 0; abrirPortal(5 * 60000UL); }
   WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_SENHA);
+  WiFi.begin(wifiSsid.c_str(), wifiSenha.c_str());
   for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) vTaskDelay(pdMS_TO_TICKS(250));
   if (WiFi.status() == WL_CONNECTED) {
+    jaConectou = true;
+    falhas = 0;
     configTime(FUSO_HORARIO_S, 0, "pool.ntp.org", "time.google.com");   // localtime = hora do Brasil
     Serial.printf("[wifi] conectado, IP %s\n", WiFi.localIP().toString().c_str());
     return true;
   }
-  Serial.println("[wifi] falhou, tento de novo depois");
+  falhas++;
+  Serial.printf("[wifi] falhou ao conectar em %s (%d)\n", wifiSsid.c_str(), falhas);
   return false;
 }
 
@@ -480,7 +519,7 @@ bool garantirToken() {
     if (nova || mostrado != uidColeira) {
       Serial.println("==============================================================");
       Serial.printf("[auth] UID DA COLEIRA: %s\n", uidColeira.c_str());
-      Serial.println("[auth] Cole no site: Area de testes > Vincular a coleira");
+      Serial.printf("[auth] Para parear, digite o codigo %s no site (Primeiros passos)\n", codigoPareamento.c_str());
       Serial.println("==============================================================");
       mostrado = uidColeira;
     }
@@ -540,7 +579,7 @@ bool lerAreaFirestore(const String &resp, Area &nova) {
 
 void buscarArea() {
   String resp;
-  int cod = requisicao("GET", urlFirestore("pets/" PET_ID "/config/area"), "", &resp);
+  int cod = requisicao("GET", urlFirestore("pets/" + petId + "/config/area"), "", &resp);
   if (cod != 200) { Serial.printf("[area] GET %d (usando a area atual)\n", cod); return; }
   Area nova;
   if (!lerAreaFirestore(resp, nova)) return;
@@ -555,12 +594,14 @@ void buscarArea() {
 void buscarModoPerdido() {
   String resp;
   // mask.fieldPaths: o Firestore devolve so o campo "perdido" (sem a foto do pet)
-  int cod = requisicao("GET", urlFirestore("perfis/" PET_ID) + "&mask.fieldPaths=perdido", "", &resp);
+  int cod = requisicao("GET", urlFirestore("perfis/" + petId) + "&mask.fieldPaths=perdido&mask.fieldPaths=nome", "", &resp);
   if (cod == 404) return;                                   // perfil ainda nao criado
   if (cod != 200) { Serial.printf("[perdido] GET %d\n", cod); return; }
   JsonDocument doc;
   if (deserializeJson(doc, resp)) return;
   bool perdido = doc["fields"]["perdido"]["booleanValue"] | false;
+  const char *nome = doc["fields"]["nome"]["stringValue"] | "";
+  if (strlen(nome) && petNome != nome) { petNome = nome; if (petDaMemoria) salvarMemoria("nome", petNome); }
   xSemaphoreTake(trava, portMAX_DELAY);
   bool mudou = perdido != estado.perdido;
   estado.perdido = perdido;
@@ -571,10 +612,10 @@ void buscarModoPerdido() {
   }
 }
 
-void publicarEstado(const Estado &e) {
+int publicarEstado(const Estado &e) {
   JsonDocument doc;
   JsonObject f = doc["fields"].to<JsonObject>();
-  f["nome"]["stringValue"] = PET_NOME;
+  f["nome"]["stringValue"] = petNome;
   f["lat"]["doubleValue"] = e.lat;
   f["lng"]["doubleValue"] = e.lng;
   f["gpsFix"]["booleanValue"] = e.gpsFix;
@@ -597,9 +638,11 @@ void publicarEstado(const Estado &e) {
   String iso = agoraISO();
   if (iso.length()) f["atualizadoEm"]["timestampValue"] = iso;
   String corpo; serializeJson(doc, corpo);
-  int cod = requisicao("PATCH", urlFirestore("pets/" PET_ID), corpo);
+  int cod = requisicao("PATCH", urlFirestore("pets/" + petId), corpo);
   Serial.printf("[envio] %d  lat %.6f lng %.6f  bpm %d  noPet %d  dentro %d  bat %d%%\n",
                 cod, e.lat, e.lng, e.bpm, e.coleiraNoPet, e.dentroArea, e.bateriaPct);
+  if (cod == 403) conferirPareamento();     // o tutor desfez o pareamento?
+  return cod;
 }
 
 const char *textoEvento(TipoEvento t) {
@@ -626,15 +669,15 @@ const char *codigoEvento(TipoEvento t) {
 void tratarEvento(const Evento &ev) {
   JsonDocument doc;
   JsonObject f = doc["fields"].to<JsonObject>();
-  f["pet"]["stringValue"] = PET_ID;
+  f["pet"]["stringValue"] = petId;
   f["tipo"]["stringValue"] = codigoEvento(ev.tipo);
-  f["mensagem"]["stringValue"] = String(PET_NOME) + " " + textoEvento(ev.tipo);
+  f["mensagem"]["stringValue"] = petNome + " " + textoEvento(ev.tipo);
   f["lat"]["doubleValue"] = ev.lat;
   f["lng"]["doubleValue"] = ev.lng;
   String iso = agoraISO();
   if (iso.length()) f["criadoEm"]["timestampValue"] = iso;
   String corpo; serializeJson(doc, corpo);
-  int cod = requisicao("POST", urlFirestore("pets/" PET_ID "/alertas"), corpo);
+  int cod = requisicao("POST", urlFirestore("pets/" + petId + "/alertas"), corpo);
   Serial.printf("[alerta] %s -> %d\n", codigoEvento(ev.tipo), cod);
 
 #if TELEGRAM_ATIVO
@@ -644,7 +687,7 @@ void tratarEvento(const Evento &ev) {
 #if WHATSAPP_ATIVO
   if (ev.tipo == SAIU_AREA || ev.tipo == COLEIRA_REMOVIDA || ev.tipo == BATERIA_BAIXA ||
       ev.tipo == BATIMENTO_ALTO || ev.tipo == BATIMENTO_BAIXO) {
-    String msg = String("Alerta da coleira: ") + PET_NOME + " " + textoEvento(ev.tipo) + ".";
+    String msg = String("Alerta da coleira: ") + petNome + " " + textoEvento(ev.tipo) + ".";
     if (ev.lat != 0) msg += "\nLocalizacao: https://maps.google.com/?q=" + String(ev.lat, 6) + "," + String(ev.lng, 6);
     String url = "https://api.callmebot.com/whatsapp.php?phone=" + urlEncode(WHATSAPP_TELEFONE) +
                  "&text=" + urlEncode(msg) + "&apikey=" CALLMEBOT_APIKEY;
@@ -695,13 +738,13 @@ void aprenderDia(const Dia &d) {
   Serial.printf("[saude] dia %s: repouso %.0f bpm -> normal agora %.0f bpm (%d dias)\n", d.data, m, b.media, b.dias);
 }
 
-String urlDia(const char *data) { return urlFirestore(String("pets/" PET_ID "/saude/") + data); }
+String urlDia(const char *data) { return urlFirestore("pets/" + petId + "/saude/" + data); }
 
 void publicarDia(const Dia &d) {
   if (!d.data[0]) return;
   JsonDocument doc;
   JsonObject f = doc["fields"].to<JsonObject>();
-  f["pet"]["stringValue"] = PET_ID;
+  f["pet"]["stringValue"] = petId;
   f["data"]["stringValue"] = d.data;
   f["distanciaM"]["integerValue"] = String((long)lround(d.distanciaM));
   f["minutosAtivos"]["integerValue"] = String(d.minutosAtivos);
@@ -750,7 +793,7 @@ void cuidarDoDia() {
 
   if (vazio) retomarDia(hoje);
   if (virou) { publicarDia(anterior); aprenderDia(anterior); }
-  if (virou || ultEnvio == 0 || millis() - ultEnvio > INTERVALO_SAUDE_MS) {
+  if (virou || ultEnvio == 0 || millis() - ultEnvio > INTERVALO_RESUMO_MS) {
     xSemaphoreTake(trava, portMAX_DELAY);
     Dia copia = dia;
     xSemaphoreGive(trava);
@@ -759,22 +802,110 @@ void cuidarDoDia() {
   }
 }
 
+// ------------------------------------------------ pareamento (pareamento/{codigo})
+// A coleira registra o proprio UID; o tutor reivindica o codigo no site e grava o pet.
+// As regras do Firestore conferem quem pode escrever o que (ver site/firestore.rules).
+String urlPareamento() { return urlFirestore("pareamento/" + codigoPareamento); }
+
+// true quando a coleira ja sabe de qual pet ela e
+bool cuidarPareamento() {
+  static unsigned long ult = 0;
+  static bool avisouConflito = false;
+  if (petId.length()) { aguardandoPareamento = false; return true; }
+  aguardandoPareamento = true;
+  if (ult && millis() - ult < 15000) return false;
+  ult = millis();
+  String resp, iso = agoraISO();
+  int cod = requisicao("GET", urlPareamento(), "", &resp);
+  if (cod == 404) {                                   // primeira vez: registra o UID da coleira
+    String corpo = "{\"fields\":{\"uid\":{\"stringValue\":\"" + uidColeira + "\"},\"criadoEm\":{\"timestampValue\":\"" + iso + "\"}}}";
+    cod = requisicao("PATCH", urlPareamento() + "&currentDocument.exists=false", corpo);
+    Serial.printf("[pareamento] codigo %s registrado (%d). Digite-o no site.\n", codigoPareamento.c_str(), cod);
+    return false;
+  }
+  if (cod != 200) { Serial.printf("[pareamento] GET %d\n", cod); return false; }
+  JsonDocument doc;
+  if (deserializeJson(doc, resp)) return false;
+  const char *uid = doc["fields"]["uid"]["stringValue"] | "";
+  const char *pet = doc["fields"]["pet"]["stringValue"] | "";
+  if (!strlen(uid)) {                                 // o tutor digitou o codigo antes: completa com o UID
+    String corpo = "{\"fields\":{\"uid\":{\"stringValue\":\"" + uidColeira + "\"},\"vistoEm\":{\"timestampValue\":\"" + iso + "\"}}}";
+    cod = requisicao("PATCH", urlPareamento() + "&updateMask.fieldPaths=uid&updateMask.fieldPaths=vistoEm", corpo);
+    Serial.printf("[pareamento] UID enviado para a reserva do tutor (%d)\n", cod);
+    return false;
+  }
+  if (uidColeira != uid) {
+    if (!avisouConflito) Serial.println("[pareamento] este codigo esta ligado a outra conta de coleira. No site, desfaca o pareamento e tente de novo.");
+    avisouConflito = true;
+    return false;
+  }
+  if (!strlen(pet)) { Serial.printf("[pareamento] aguardando o tutor digitar %s no site\n", codigoPareamento.c_str()); return false; }
+  petId = pet;
+  petDaMemoria = true;
+  salvarMemoria("pet", petId);
+  aguardandoPareamento = false;
+  Serial.printf("[pareamento] PAREADA com o pet %s\n", petId.c_str());
+  return true;
+}
+
+// Firestore recusou: se o tutor desfez o pareamento, a coleira esquece o pet e volta a esperar
+void conferirPareamento() {
+  static unsigned long ult = 0;
+  if (!petDaMemoria || (ult && millis() - ult < 60000)) return;
+  ult = millis();
+  String resp;
+  int cod = requisicao("GET", urlPareamento(), "", &resp);
+  JsonDocument doc;
+  bool aindaMeu = cod == 200 && !deserializeJson(doc, resp) && petId == (doc["fields"]["pet"]["stringValue"] | "");
+  if (cod == 404 || (cod == 200 && !aindaMeu)) {
+    Serial.println("[pareamento] o tutor desfez o pareamento: voltando a aguardar um novo");
+    salvarMemoria("pet", ""); salvarMemoria("nome", "");
+    petId = ""; petDaMemoria = false;
+  }
+}
+
+// Decide se o estado vai para o Firebase agora. Mudancas importantes vao na hora;
+// movimento vai com intervalo minimo; sem nada novo, so o "estou viva".
+enum MotivoEnvio : uint8_t { NAO_ENVIA, ENVIO_PRIMEIRO, ENVIO_AREA, ENVIO_COLEIRA, ENVIO_PERDIDO, ENVIO_SAUDE,
+                             ENVIO_BATERIA, ENVIO_GPS, ENVIO_ANDOU, ENVIO_VIVA };
+MotivoEnvio motivoEnvio(const Estado &e, const Estado &ult, bool jaEnviou, unsigned long desde) {
+  if (!jaEnviou) return ENVIO_PRIMEIRO;
+  if (e.dentroArea != ult.dentroArea) return ENVIO_AREA;
+  if (e.coleiraNoPet != ult.coleiraNoPet) return ENVIO_COLEIRA;
+  if (e.perdido != ult.perdido) return ENVIO_PERDIDO;
+  if (e.saudeAlerta != ult.saudeAlerta) return ENVIO_SAUDE;
+  bool agitado = !e.dentroArea || e.perdido;
+  unsigned long minimo = agitado ? ENVIO_MIN_FORA_MS : ENVIO_MIN_MS;
+  if (desde >= minimo) {
+    if (ult.bateriaPct - e.bateriaPct >= 5 || (e.bateriaPct <= BATERIA_BAIXA_PCT && ult.bateriaPct > BATERIA_BAIXA_PCT)) return ENVIO_BATERIA;
+    if (e.gpsFix != ult.gpsFix) return ENVIO_GPS;
+    if (e.gpsFix && ult.gpsFix && distanciaMetros(ult.lat, ult.lng, e.lat, e.lng) >= MOVER_ENVIO_M) return ENVIO_ANDOU;
+  }
+  if (desde >= INTERVALO_VIVA_MS) return ENVIO_VIVA;
+  return NAO_ENVIA;
+}
+
 void tarefaRede(void *) {
-  unsigned long ultEnvio = 0, ultConfig = 0;
-  bool primeira = true;
+  unsigned long ultEnvio = 0, ultArea = 0, ultPerdido = 0;
+  bool primeira = true, jaEnviou = false;
+  Estado enviado;                       // o que o Firebase tem agora (para comparar)
+  String petAtual;
   for (;;) {
     if (!conectarWiFi()) { vTaskDelay(pdMS_TO_TICKS(5000)); continue; }
     if (!garantirToken()) { vTaskDelay(pdMS_TO_TICKS(10000)); continue; }
+    if (!cuidarPareamento()) { vTaskDelay(pdMS_TO_TICKS(1000)); continue; }
+    if (petAtual != petId) { petAtual = petId; primeira = true; jaEnviou = false; }   // pareou com um pet (novo)
 
 #if TELEGRAM_ATIVO
     static bool telegramPronto = false;
     if (!telegramPronto) { iniciarTelegram(); telegramPronto = true; }
 #endif
 
-    if (primeira || millis() - ultConfig > INTERVALO_CONFIG_MS) { buscarArea(); buscarModoPerdido(); ultConfig = millis(); }
+    if (primeira || millis() - ultArea > INTERVALO_AREA_MS) { buscarArea(); ultArea = millis(); }
+    if (primeira || millis() - ultPerdido > INTERVALO_PERDIDO_MS) { buscarModoPerdido(); ultPerdido = millis(); }
 
     Evento ev;
-    while (xQueueReceive(filaEventos, &ev, 0) == pdTRUE) { tratarEvento(ev); ultEnvio = 0; }
+    while (xQueueReceive(filaEventos, &ev, 0) == pdTRUE) tratarEvento(ev);
 
     cuidarDoDia();
 
@@ -786,12 +917,13 @@ void tarefaRede(void *) {
     xSemaphoreTake(trava, portMAX_DELAY);
     Estado copia = estado;
     xSemaphoreGive(trava);
-    // Sem chip de dados: a coleira so sincroniza pelo Wi-Fi, no mesmo ritmo dentro ou fora.
-    // Se o pet sair da area, o evento SAIU_AREA (com o ponto da saida) fica na fila
-    // e e enviado assim que houver Wi-Fi; o LED pisca sozinho enquanto ele estiver fora.
-    if (primeira || ultEnvio == 0 || millis() - ultEnvio > INTERVALO_ENVIO_MS) {
-      publicarEstado(copia);
-      ultEnvio = millis();
+    // Sem chip de dados: a coleira so sincroniza pelo Wi-Fi. Se o pet sair da area, o evento
+    // SAIU_AREA (com o ponto da saida) fica na fila e e enviado assim que houver Wi-Fi.
+    MotivoEnvio m = motivoEnvio(copia, enviado, jaEnviou, millis() - ultEnvio);
+    if (m != NAO_ENVIA) {
+      int cod = publicarEstado(copia);
+      if (cod == 200) { enviado = copia; jaEnviou = true; }
+      ultEnvio = millis();               // mesmo com erro: tenta de novo so depois do intervalo
     }
     primeira = false;
     vTaskDelay(pdMS_TO_TICKS(200));
@@ -804,6 +936,7 @@ void setup() {
   pinMode(PINO_LED, OUTPUT);
   analogSetPinAttenuation(PINO_BATERIA, ADC_11db);
 
+  carregarProvisionamento();
   trava = xSemaphoreCreateMutex();
   filaEventos = xQueueCreate(10, sizeof(Evento));
   carregarBase();
@@ -828,6 +961,7 @@ void setup() {
 }
 
 void loop() {
+  lerComandoSerial();
   lerGPS();
   lerSensorCardiaco();
   lerBateria();

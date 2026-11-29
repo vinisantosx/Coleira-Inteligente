@@ -110,7 +110,7 @@ void sendLocation(String chatId) {
   enviarPino(chatId, e.lat, e.lng, e.precisaoM);
 
   String message = fresca ? "📍 Localização atual de " : "📍 Última localização conhecida de ";
-  message += PET_NOME;
+  message += petNome;
   message += "\n\n";
   if (!fresca) message += "⚠️ Sem sinal de GPS há " + tempoDesde(millis() - e.fixEm) + "\n";
   message += "Latitude: " + String(e.lat, 6) + "\n";
@@ -129,7 +129,7 @@ void enviarStatus(const String &chatId) {
   xSemaphoreTake(trava, portMAX_DELAY);
   Estado e = estado;
   xSemaphoreGive(trava);
-  String m = "🐾 Status de " + String(PET_NOME) + "\n\n";
+  String m = "🐾 Status de " + petNome + "\n\n";
   if (e.perdido) m += "🚨 MODO PET PERDIDO LIGADO\n";
   m += String(e.dentroArea ? "🏠 Dentro" : "🚨 FORA") + " da área segura (" + String((int)e.distancia) + " m de casa)\n";
   m += String(e.coleiraNoPet ? "✅ Coleira no pet" : "⚠️ Coleira REMOVIDA") + "\n";
@@ -146,7 +146,7 @@ void enviarSaude(const String &chatId) {
   Base b = base;
   Dia d = dia;
   xSemaphoreGive(trava);
-  String m = "❤️ Saúde de " + String(PET_NOME) + "\n\n";
+  String m = "❤️ Saúde de " + petNome + "\n\n";
   if (b.dias < DIAS_PARA_APRENDER) {
     m += "Aprendendo o normal dele: " + String(b.dias) + " de " + String(DIAS_PARA_APRENDER) + " dias.\n";
   } else {
@@ -177,7 +177,7 @@ void definirPerdidoRemoto(bool perdido, const String &chatId) {
   String corpo; serializeJson(doc, corpo);
   // updateMask: muda so esses campos e preserva foto, telefone e recado do perfil
   // (encontrado fica fora do corpo, entao e apagado: comeca ou termina uma busca nova)
-  int cod = requisicao("PATCH", urlFirestore("perfis/" PET_ID) +
+  int cod = requisicao("PATCH", urlFirestore("perfis/" + petId) +
                        "&updateMask.fieldPaths=perdido&updateMask.fieldPaths=perdidoDesde&updateMask.fieldPaths=encontrado", corpo);
   if (cod != 200) { bot.sendMessage(chatId, "Não consegui atualizar o modo perdido (erro " + String(cod) + ").", ""); return; }
 
@@ -188,15 +188,15 @@ void definirPerdidoRemoto(bool perdido, const String &chatId) {
 
   JsonDocument al;
   JsonObject g = al["fields"].to<JsonObject>();
-  g["pet"]["stringValue"] = PET_ID;
+  g["pet"]["stringValue"] = petId;
   g["tipo"]["stringValue"] = perdido ? "modo_perdido" : "pet_encontrado";
-  g["mensagem"]["stringValue"] = perdido ? String("Modo pet perdido ativado para ") + PET_NOME + " (pelo Telegram)"
-                                         : String(PET_NOME) + " foi encontrado. Modo perdido desativado (pelo Telegram)";
+  g["mensagem"]["stringValue"] = perdido ? String("Modo pet perdido ativado para ") + petNome + " (pelo Telegram)"
+                                         : petNome + " foi encontrado. Modo perdido desativado (pelo Telegram)";
   g["lat"]["doubleValue"] = la;
   g["lng"]["doubleValue"] = ln;
   if (iso.length()) g["criadoEm"]["timestampValue"] = iso;
   String c2; serializeJson(al, c2);
-  requisicao("POST", urlFirestore("pets/" PET_ID "/alertas"), c2);
+  requisicao("POST", urlFirestore("pets/" + petId + "/alertas"), c2);
 
   if (perdido) {
     bot.sendMessage(chatId, "🚨 Modo pet perdido LIGADO.\nO LED pisca sem parar e a página do QR pede ajuda. "
@@ -223,7 +223,7 @@ void handleNewMessages(int numNewMessages) {
     text.toLowerCase();
 
     if (text.equalsIgnoreCase(START) || text.indexOf("ajuda") >= 0 || text.indexOf("menu") >= 0) {
-      String message = "Olá! Sou a coleira de " + String(PET_NOME) + " 🐾\n\n";
+      String message = "Olá! Sou a coleira de " + petNome + " 🐾\n\n";
       message += "Use os botões abaixo:\n";
       message += "📍 Localização: última posição registrada\n";
       message += "🐾 Status: coleira, bateria e área\n";
@@ -266,7 +266,7 @@ String textoTelegram(TipoEvento t) {
 }
 
 void alertaTelegram(TipoEvento tipo, double lat, double lng) {
-  String texto = String(PET_NOME) + " " + textoTelegram(tipo);
+  String texto = petNome + " " + textoTelegram(tipo);
   String icone = tipo == SAIU_AREA ? "🚨 " : tipo == VOLTOU_AREA ? "🏠 " : tipo == COLEIRA_REMOVIDA ? "⚠️ " :
                  tipo == COLEIRA_COLOCADA ? "✅ " : tipo == BATERIA_BAIXA ? "🔋 " : "❤️ ";
   String m = icone + texto;
@@ -298,7 +298,7 @@ void iniciarTelegram() {
                       "{\"command\":\"perdido\",\"description\":\"Ligar o modo pet perdido\"},"
                       "{\"command\":\"encontrado\",\"description\":\"Desligar o modo pet perdido\"}]"));
   for (int i = 0; i < qtdIds; i++)
-    bot.sendMessageWithReplyKeyboard(validSenderIds[i], "🐾 Coleira de " + String(PET_NOME) + " ligada e conectada.", "", teclado(), true);
+    bot.sendMessageWithReplyKeyboard(validSenderIds[i], "🐾 Vitalar: coleira de " + petNome + " ligada e conectada.", "", teclado(), true);
 }
 
 void cuidarTelegram() {

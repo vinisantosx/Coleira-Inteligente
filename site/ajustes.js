@@ -7,7 +7,7 @@
 //   ficha       pets/{pet}/config/ficha: nascimento, peso, sexo, castrado, microchip, veterinário
 //               (privado: só o tutor e a coleira)
 // Sem Firebase (simulação) tudo fica no localStorage deste navegador.
-import { PET_ID } from './firebase-config.js';
+import { PET_ID } from './pet-atual.js';
 import { configurado, abrirFirestore } from './perfil-dados.js';
 
 export const LAYOUT_PADRAO = {

@@ -8,7 +8,7 @@
 //
 // Sem Firebase (simulação) tudo fica no localStorage: o painel e a página do QR
 // abertos em abas do mesmo navegador conversam entre si.
-import { PET_ID } from './firebase-config.js';
+import { PET_ID } from './pet-atual.js';
 import { configurado, abrirFirestore, entrarAnonimo, perfilLocal, salvarPerfilLocal, CHAVE_PERFIL } from './perfil-dados.js';
 import { ACHADOR_SIMULACAO } from './selos.js';
 

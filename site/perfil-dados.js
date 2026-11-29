@@ -15,7 +15,8 @@
 //
 // Sem Firebase (modo simulação) os dados ficam no localStorage do navegador,
 // então painel e página do QR conversam entre abas do mesmo navegador.
-import { firebaseConfig, PET_ID, PET_NOME } from './firebase-config.js';
+import { firebaseConfig } from './firebase-config.js';
+import { PET_ID, PET_NOME } from './pet-atual.js';
 
 const FIREBASE_VERSAO = '10.12.2';
 export const configurado = !!firebaseConfig.apiKey && firebaseConfig.apiKey !== 'COLE_AQUI';

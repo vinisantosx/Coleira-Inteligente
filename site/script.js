@@ -1,4 +1,7 @@
-import { PET_ID, PET_NOME, AREA_PADRAO, SEM_SINAL_SEGUNDOS } from './firebase-config.js';
+import { AREA_PADRAO, SEM_SINAL_SEGUNDOS } from './firebase-config.js';
+import { PET_ID, PET_NOME, PET_PADRAO, trocarPet } from './pet-atual.js';
+import { listarMeusPets, acompanharPareamento, desparear, coleiraLocal, atualizarNomeLocal, ESPECIES } from './pets.js';
+import { abrirCadastroPet, abrirParear, abrirWifi, renderPassos } from './cadastro.js';
 import {
   configurado, abrirFirestore, PERFIL_PADRAO, perfilLocal, salvarPerfilLocal, avistamentosLocais,
   adicionarAvistamentoLocal, CHAVE_PERFIL, CHAVE_AVISTAMENTOS, telefoneWhatsApp, telefoneBonito, urlPaginaQR, reduzirFoto
@@ -24,6 +27,17 @@ import {
 const $ = (id) => document.getElementById(id);
 
 // ============================================================ estado da página
+// pets, coleira e primeiros passos (declarados cedo: renderEstado e aplicarPerfil usam)
+let conexao = null;              // abrirFirestore() quando há Firebase; null na simulação
+let emailConta = '';
+let meusPets = [];
+let pareamento = { codigo: null, pendente: false, pareada: false };
+let areaSalva = false;           // pets/{pet}/config/area existe (ou, na simulação, salva neste navegador)
+let janelaWifi = null;
+const CHAVE_AREA = 'coleira-area-' + PET_ID;
+const CHAVE_QR_FEITO = 'vitalar-qr-' + PET_ID, CHAVE_PASSOS_FORA = 'vitalar-passos-fora-' + PET_ID;
+const lerLocal = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const gravarLocal = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* ok */ } };
 let area = normalizarArea(carregarAreaLocal(), AREA_PADRAO);   // área salva (a que vale para os alertas)
 let areaEditada = null;                                   // rascunho enquanto o tutor edita
 let pilhaDesfazer = [];                                   // versões anteriores do rascunho
@@ -179,10 +193,13 @@ const paraData = (v) => !v ? null : (v.toDate ? v.toDate() : new Date(v));
 const usar = (el, id) => el.setAttribute('href', '#' + id);
 
 function carregarAreaLocal() {
-  try { return JSON.parse(localStorage.getItem('coleira-area')); } catch { return null; }
+  try {
+    return JSON.parse(localStorage.getItem(CHAVE_AREA)
+      || (PET_ID === PET_PADRAO ? localStorage.getItem('coleira-area') : null));   // instalações antigas
+  } catch { return null; }
 }
 function salvarAreaLocal(a) {
-  try { localStorage.setItem('coleira-area', JSON.stringify(a)); } catch { /* sem armazenamento */ }
+  try { localStorage.setItem(CHAVE_AREA, JSON.stringify(a)); } catch { /* sem armazenamento */ }
 }
 
 // ============================================================ aviso flutuante com "Desfazer"
@@ -205,6 +222,7 @@ $('avisoAcao').addEventListener('click', () => {
 // ============================================================ painel
 function renderEstado(e, novo = true) {
   ultimoEstado = e;
+  if (meusPets.length) atualizarColeira();
   document.body.classList.remove('carregando');
   const a = areaAtual();
   const temPosicao = e.gpsFix !== false && e.lat && e.lng;
@@ -320,7 +338,9 @@ function desenharPatas(camada) {
   });
 }
 
-const semSinal = (e) => e?.atualizadoEm && (Date.now() - e.atualizadoEm.getTime()) / 1000 > SEM_SINAL_SEGUNDOS;
+// a coleira envia quando algo muda e um "estou viva" a cada 5 min: sem sinal = mais de 7 min calada
+const LIMITE_SEM_SINAL_S = Math.max(SEM_SINAL_SEGUNDOS || 0, 420);
+const semSinal = (e) => e?.atualizadoEm && (Date.now() - e.atualizadoEm.getTime()) / 1000 > LIMITE_SEM_SINAL_S;
 
 const ICONE_ESTADO = { dentro: 'i-casa', fora: 'i-corre', 'sem-sinal': 'i-relogio', aguardando: 'i-mapa', encontrado: 'i-check', perdido: 'i-megafone' };
 
@@ -827,6 +847,8 @@ async function gravarArea(a) {
   const doc = paraFirestore(a);
   if (db) await fs.setDoc(fs.doc(db, 'pets', PET_ID, 'config', 'area'), { ...doc, atualizadoEm: fs.serverTimestamp() });
   else salvarAreaLocal(doc);
+  areaSalva = true;
+  renderPassosPainel();
 }
 
 $('btnSalvarArea').addEventListener('click', async () => {
@@ -1118,6 +1140,13 @@ $('btnTrocarSenha').addEventListener('click', async () => {
 // ============================================================ perfil, QR e modo perdido
 function aplicarPerfil() {
   const enc = encontroAtivo();
+  if (meusPets.length) {
+    if (!conexao) atualizarNomeLocal(PET_ID, nomePet(), perfil.especie);
+    const p = meusPets.find((x) => x.id === PET_ID);
+    if (p) p.nome = nomePet();
+    montarTrocaPet();
+    renderPassosPainel();
+  }
   $('nomePet').textContent = nomePet();
   document.title = `${nomePet()} | Vitalar`;
   document.body.dataset.perdido = String(!!perfil.perdido && !enc);
@@ -1734,6 +1763,168 @@ $('formVincular').addEventListener('submit', async (ev) => {
   }
 });
 
+// ============================================================ pets, coleira e primeiros passos
+
+async function iniciarPetsSimulacao() {
+  meusPets = await listarMeusPets(null);
+  if (!meusPets.some((p) => p.id === PET_ID)) { trocarPet(meusPets[0].id); return; }
+  const cod = coleiraLocal(PET_ID);
+  pareamento = { codigo: cod, pendente: false, pareada: !!cod };
+  areaSalva = !!carregarAreaLocal() && !!lerLocal(CHAVE_AREA);
+  montarTrocaPet();
+  atualizarColeira();
+}
+
+function montarTrocaPet() {
+  const sel = $('trocaPet');
+  sel.replaceChildren(...meusPets.map((p) => new Option(p.id === PET_ID ? `${nomePet()} (este)` : p.nome, p.id, false, p.id === PET_ID)),
+    new Option('+ Adicionar outro pet', '__novo'));
+  $('grupoTrocaPet').hidden = meusPets.length < 2;
+  const onde = conexao ? 'nesta conta' : 'neste navegador';
+  $('textoPets').textContent = meusPets.length === 1
+    ? `Você tem 1 pet ${onde}: ${nomePet()}.`
+    : `Você tem ${meusPets.length} pets ${onde}: ${meusPets.map((p) => (p.id === PET_ID ? nomePet() : p.nome)).join(', ')}. Para trocar, use a lista abaixo do nome do pet, no menu lateral.`;
+}
+$('trocaPet').addEventListener('change', async (ev) => {
+  const v = ev.target.value;
+  if (v === '__novo') { ev.target.value = PET_ID; return novoPet(); }
+  if (v !== PET_ID) trocarPet(v);
+});
+async function novoPet() {
+  const id = await abrirCadastroPet({ c: conexao });
+  if (id) trocarPet(id);
+}
+$('btnNovoPet').addEventListener('click', novoPet);
+
+// "último sinal" sem segundos (a lista de passos não precisa redesenhar a cada envio)
+function sinalHa(d) {
+  const s = Math.max(0, (Date.now() - d.getTime()) / 1000);
+  return s < 60 ? 'agora há pouco' : s < 3600 ? `há ${Math.round(s / 60)} min` : `às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+}
+const coleiraOnline = () => pareamento.pareada && !!ultimoEstado?.atualizadoEm && !semSinal(ultimoEstado);
+
+function atualizarColeira() {
+  const online = coleiraOnline();
+  $('textoColeira').textContent = pareamento.pareada
+    ? (online ? `Coleira pareada e conectada${pareamento.codigo ? ` (código ${pareamento.codigo})` : ''}.`
+      : `Coleira pareada${pareamento.codigo ? ` (código ${pareamento.codigo})` : ''}, mas sem sinal agora. Confira o Wi-Fi dela.`)
+    : pareamento.pendente ? `Código ${pareamento.codigo} guardado. Falta a coleira se conectar ao Wi-Fi para terminar o pareamento.`
+    : 'Nenhuma coleira pareada com este pet.';
+  $('btnDesparear').hidden = !pareamento.pareada && !pareamento.pendente;
+  $('btnParear').hidden = pareamento.pareada;
+  if (janelaWifi && online) janelaWifi.atualizar(`Coleira conectada! Último sinal ${sinalHa(ultimoEstado.atualizadoEm)}.`, true);
+  renderPassosPainel();
+}
+
+function abrirParearPainel() {
+  abrirParear({
+    c: conexao, pet: PET_ID, nomePet: nomePet(),
+    aoParear: (r) => {
+      pareamento = { codigo: r.codigo, pendente: r.estado !== 'pareada', pareada: r.estado === 'pareada' || pareamento.pareada };
+      if (!conexao) mostrarAviso('Simulação: a coleira de teste já está "conectada".', null, null, 4000);
+      atualizarColeira();
+    }
+  });
+}
+function abrirWifiPainel() {
+  janelaWifi = abrirWifi({ codigo: pareamento.codigo });
+  janelaWifi.dialogo.addEventListener('close', () => { janelaWifi = null; });
+  if (!pareamento.pareada && !pareamento.pendente) janelaWifi.atualizar('Dica: digite o código da coleira em "Parear coleira" antes ou depois deste passo.', false);
+  atualizarColeira();
+}
+$('btnParear').addEventListener('click', abrirParearPainel);
+$('btnWifi').addEventListener('click', abrirWifiPainel);
+$('btnDesparear').addEventListener('click', async () => {
+  if (!confirm(`Desfazer o pareamento da coleira com ${nomePet()}? Ela para de enviar dados até ser pareada de novo.`)) return;
+  try {
+    await desparear(conexao, PET_ID);
+    pareamento = { codigo: null, pendente: false, pareada: false };
+    mostrarVinculo(null);
+    atualizarColeira();
+    mostrarAviso('Pareamento desfeito.', null, null, 4000);
+  } catch (err) { mostrarAviso('Não foi possível desfazer: ' + err.message, null, null, 6000); }
+});
+$('btnMostrarPassos').addEventListener('click', () => { gravarLocal(CHAVE_PASSOS_FORA, null); renderPassosPainel(true); irPara('inicio', true); });
+
+// Imprime o QR em dois tamanhos: 22 mm (tampa da coleira) e um cartão maior
+function imprimirQR() {
+  const cv = $('qrCanvas');
+  if (!cv.width || typeof qrcode !== 'function') { mostrarAviso('O QR ainda não foi gerado. Confira a internet e recarregue.', null, null, 5000); return; }
+  const img = cv.toDataURL('image/png'), nome = nomePet().replace(/[<>&"]/g, '');
+  const w = window.open('', '_blank', 'width=720,height=900');
+  if (!w) { mostrarAviso('O navegador bloqueou a janela de impressão. Use "Baixar QR code".', null, null, 6000); return; }
+  w.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>QR de ${nome}</title>
+    <style>body{font:14px system-ui,sans-serif;color:#22302a;margin:24px}h1{font-size:18px;margin:0 0 4px}
+    .linha{display:flex;gap:40px;align-items:flex-start;margin-top:24px}.peq img{width:22mm;height:22mm}
+    .cartao{border:1px dashed #999;border-radius:12px;padding:16px;width:70mm;text-align:center}.cartao img{width:45mm;height:45mm}
+    small{color:#5f6e67}@media print{.nao{display:none}}</style>
+    <h1>QR da coleira de ${nome}</h1><p class="nao">Imprima em tamanho real (100%, sem "ajustar à página").</p>
+    <div class="linha"><div class="peq"><img src="${img}" alt=""><br><small>22 × 22 mm: tampa da coleira</small></div>
+    <div class="cartao"><b>Encontrou ${nome}?</b><br><img src="${img}" alt=""><br>Aponte a câmera do celular para avisar o tutor.<br><small>Vitalar</small></div></div>
+    <script>onload=()=>setTimeout(()=>print(),300)<\/script>`);
+  w.document.close();
+  gravarLocal(CHAVE_QR_FEITO, '1');
+  renderPassosPainel();
+}
+
+let assinaturaPassos = '';
+function renderPassosPainel(forcar = false) {
+  const el = $('cartaoPassos');
+  if (!el) return;
+  const online = coleiraOnline(), qrFeito = !!lerLocal(CHAVE_QR_FEITO);
+  const especie = ESPECIES[perfil.especie] || '';
+  const passos = [
+    { id: 'conta', titulo: conexao ? 'Criar sua conta' : 'Conta (modo demonstração)', feito: true,
+      detalhe: conexao ? emailConta : 'Sem Firebase configurado: os dados ficam neste navegador.' },
+    { id: 'pet', titulo: `Cadastrar ${nomePet()}`, feito: true, detalhe: especie,
+      acao: { texto: 'Editar', fn: () => { irPara('ajustes', true); $('perfilNome')?.focus(); } } },
+    { id: 'parear', titulo: 'Parear a coleira', feito: pareamento.pareada,
+      detalhe: pareamento.pareada ? 'Coleira ligada a este pet.' : pareamento.pendente ? `Código ${pareamento.codigo} guardado: termina quando a coleira se conectar.` : 'Digite o código que vem com a coleira.',
+      acao: pareamento.pareada ? null : { texto: pareamento.pendente ? 'Trocar código' : 'Digitar código', fn: abrirParearPainel } },
+    { id: 'wifi', titulo: 'Conectar a coleira ao Wi-Fi', feito: online,
+      detalhe: online ? `Último sinal ${sinalHa(ultimoEstado.atualizadoEm)}.` : 'Pelo celular, numa rede que a própria coleira cria.',
+      acao: online ? null : { texto: 'Ver como', fn: abrirWifiPainel } },
+    { id: 'area', titulo: 'Desenhar a área segura', feito: areaSalva,
+      detalhe: areaSalva ? 'A coleira avisa quando o pet sair dela.' : 'Marque a casa e o contorno do terreno no mapa.',
+      acao: areaSalva ? null : { texto: 'Desenhar', fn: () => irPara('mapa', true) } },
+    { id: 'qr', titulo: 'Imprimir o QR da coleira', feito: qrFeito,
+      detalhe: 'Quem achar o pet escaneia e avisa você, sem ver o seu endereço.',
+      acao: { texto: qrFeito ? 'Imprimir de novo' : 'Imprimir', fn: imprimirQR } }
+  ];
+  const assinatura = JSON.stringify(passos.map((p) => [p.feito, p.detalhe, p.titulo])) + lerLocal(CHAVE_PASSOS_FORA);
+  if (!forcar && assinatura === assinaturaPassos) return;
+  assinaturaPassos = assinatura;
+  el.hidden = !!lerLocal(CHAVE_PASSOS_FORA);
+  if (el.hidden) return;
+  renderPassos(el, passos, {
+    aoEsconder: () => {
+      gravarLocal(CHAVE_PASSOS_FORA, '1');
+      el.hidden = true;
+      mostrarAviso('Lista escondida. Para ver de novo: Configurações > Mostrar primeiros passos.', null, null, 5000);
+    }
+  });
+}
+
+// Mapa: usar a localização do celular como casa (bom para o primeiro uso)
+$('btnCasaAqui').addEventListener('click', () => {
+  if (!navigator.geolocation) { mostrarAviso('Este navegador não informa a localização.', null, null, 4000); return; }
+  const b = $('btnCasaAqui');
+  b.disabled = true;
+  navigator.geolocation.getCurrentPosition((p) => {
+    b.disabled = false;
+    const lat = +p.coords.latitude.toFixed(6), lng = +p.coords.longitude.toFixed(6);
+    const a = areaAtual();
+    // no contorno, leva o desenho junto com a casa
+    const pontos = ehPoligono(a) ? a.pontos.map((q) => ({ lat: +(q.lat + lat - a.lat).toFixed(7), lng: +(q.lng + lng - a.lng).toFixed(7) })) : a.pontos;
+    editar(completar({ ...a, lat, lng, ...(pontos ? { pontos } : {}) }));
+    map.setView([lat, lng], 18);
+    mostrarAviso(`Casa marcada onde você está (precisão de ~${Math.round(p.coords.accuracy)} m). Ajuste e salve.`, null, null, 6000);
+  }, (err) => {
+    b.disabled = false;
+    mostrarAviso(err.code === 1 ? 'Permita a localização no navegador para usar este botão.' : 'Não foi possível pegar a localização agora.', null, null, 5000);
+  }, { enableHighAccuracy: true, timeout: 15000 });
+});
+
 // ============================================================ rede do bairro
 const CHAVE_DESC = 'bz-desc-' + PET_ID;
 async function iniciarComunidadePainel() {
@@ -1872,35 +2063,40 @@ function definirConexao(texto, classe) {
 }
 
 // Garante que esta conta é a dona do pet. Na primeira vez, registra o dono.
-async function garantirAcesso(c, user) {
-  const ref = c.fs.doc(c.db, 'acesso', PET_ID);
-  const snap = await c.fs.getDoc(ref);
-  if (!snap.exists()) {
-    await c.fs.setDoc(ref, { dono: user.uid, coleira: null, criadoEm: c.fs.serverTimestamp() });
-    return { dono: user.uid, coleira: null };
-  }
-  return snap.data();
-}
 
 async function conectarFirebase() {
   const c = await abrirFirestore();
   definirConexao('Entrar', 'simulacao');
   const user = await exigirLogin({
-    titulo: 'Painel da coleira',
-    texto: `Entre para ver ${PET_NOME}. Os dados da coleira (posição, saúde e alertas) são privados: só você e a coleira acessam.`
+    titulo: 'Entrar no Vitalar',
+    texto: 'Primeira vez? Toque em "Criar conta". Os dados da coleira (posição, saúde e alertas) são privados: só você e a coleira acessam.'
   });
-  let acesso;
-  try { acesso = await garantirAcesso(c, user); }
+  // pets desta conta: nenhum -> cadastro; pet escolhido não é desta conta -> o primeiro dela
+  let meus;
+  try { meus = await listarMeusPets(c); }
   catch (err) {
     console.error(err);
     definirConexao('Sem acesso', 'erro');
-    $('status').textContent = `Esta conta (${user.email}) não é a dona de "${PET_ID}". Entre com a conta que cadastrou o pet.`;
+    $('status').textContent = 'Não foi possível ler os seus pets: ' + err.message + '. Publique as regras novas (site/firestore.rules) no Firebase.';
     mostrarConta(user.email);
     return;
   }
+  if (!meus.length) {
+    const id = await abrirCadastroPet({ c, obrigatorio: true, email: user.email });
+    if (id) trocarPet(id);
+    return;
+  }
+  if (!meus.some((p) => p.id === PET_ID)) { trocarPet(meus[0].id); return; }
+  conexao = c;
   fs = c.fs; db = c.db;
+  emailConta = user.email;
+  meusPets = meus;
+  const acesso = meus.find((p) => p.id === PET_ID);
+  pareamento = { ...pareamento, pareada: !!acesso.coleira };
   mostrarConta(user.email);
   mostrarVinculo(acesso.coleira);
+  montarTrocaPet();
+  acompanharPareamento(c, PET_ID, acesso.coleira, (p) => { pareamento = p; atualizarColeira(); });
   carregarTutor(); carregarFicha();
   iniciarEncontros().then(() => ouvirEncontros((lista) => { encontros = lista; renderEncontros(); }));
   iniciarSelos().then(() => { carregarReconhecimentosDados(); renderMeusSelos(); });
@@ -1924,6 +2120,8 @@ async function conectarFirebase() {
   });
 
   fs.onSnapshot(fs.doc(db, 'pets', PET_ID, 'config', 'area'), (snap) => {
+    areaSalva = snap.exists();
+    renderPassosPainel();
     if (!snap.exists()) return;
     const d = snap.data();
     area = normalizarArea(d, AREA_PADRAO);
@@ -1972,5 +2170,6 @@ if (configurado) {
   });
 } else {
   definirConexao('Modo simulação', 'simulacao');
+  iniciarPetsSimulacao();
   ligarSimulador();
 }

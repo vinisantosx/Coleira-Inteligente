@@ -51,6 +51,8 @@ service cloud.firestore {
     match /acesso/{pet} {
       // o tutor vê o próprio registro; "resource == null" deixa ver que o pet ainda não tem dono
       allow get: if contaReal() && (resource == null || resource.data.dono == request.auth.uid);
+      // lista "meus pets" (a consulta precisa filtrar por dono == o próprio uid)
+      allow list: if contaReal() && resource.data.dono == request.auth.uid;
       allow create: if contaReal() && idPetValido(pet)
         && request.resource.data.keys().hasOnly(['dono', 'coleira', 'criadoEm'])
         && request.resource.data.dono == request.auth.uid
@@ -62,6 +64,38 @@ service cloud.firestore {
             || (request.resource.data.coleira is string
                 && request.resource.data.coleira.matches('^[A-Za-z0-9]{20,128}$')
                 && request.resource.data.coleira != request.auth.uid));
+    }
+
+    // ---------------------------------------------------------------- pareamento da coleira
+    // O código (ex.: K7M2-Q9XP) vem impresso com a coleira. Funciona nas duas ordens:
+    //  - a coleira liga antes: registra { uid } e depois o tutor reivindica com { pet, dono };
+    //  - o tutor digita antes: reserva { pet, dono } e a coleira completa com { uid }.
+    // O site então grava acesso/{pet}.coleira = uid (só o dono pode). Ninguém lista códigos:
+    // só lê quem já sabe o código exato.
+    function codigoValido(c) { return c.matches('^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$'); }
+    function reservaValida(d) {
+      return d.dono == request.auth.uid && d.pet is string && idPetValido(d.pet) && ehDono(d.pet);
+    }
+    function dataOk(d, campo) { return d.get(campo, null) == null || d[campo] is timestamp; }
+    match /pareamento/{codigo} {
+      allow get: if logado() && codigoValido(codigo);
+      allow list: if contaReal() && resource.data.get('dono', null) == request.auth.uid;
+      allow create: if logado() && codigoValido(codigo) && (
+          // a coleira (conta anônima dela) registra o próprio uid
+          (request.resource.data.keys().hasOnly(['uid', 'criadoEm']) && request.resource.data.uid == request.auth.uid
+            && dataOk(request.resource.data, 'criadoEm'))
+          // o tutor reserva o código para um pet dele
+          || (request.resource.data.keys().hasOnly(['pet', 'dono', 'criadoEm']) && reservaValida(request.resource.data)
+            && request.resource.data.criadoEm == request.time));
+      allow update: if logado() && (
+          // a coleira completa a reserva do tutor com o próprio uid (uma vez)
+          (resource.data.get('uid', null) == null && soMudou(['uid', 'vistoEm'])
+            && request.resource.data.uid == request.auth.uid && dataOk(request.resource.data, 'vistoEm'))
+          // o tutor reivindica um código que a coleira já registrou (uma vez)
+          || (resource.data.get('pet', null) == null && soMudou(['pet', 'dono', 'pareadoEm'])
+            && reservaValida(request.resource.data) && request.resource.data.pareadoEm == request.time));
+      // desfazer o pareamento: só o tutor que reivindicou
+      allow delete: if contaReal() && resource.data.get('dono', null) == request.auth.uid;
     }
 
     // ---------------------------------------------------------------- perfil público (página do QR)

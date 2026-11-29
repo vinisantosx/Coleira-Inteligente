@@ -1,7 +1,7 @@
 {
-  "name": "Coleira: monitor do pet",
-  "short_name": "Coleira",
-  "description": "Sinais vitais, área segura e ajuda pelo QR quando o pet se perde.",
+  "name": "Vitalar: saúde e segurança do pet",
+  "short_name": "Vitalar",
+  "description": "Saúde, localização, segurança e cuidado do pet: sinais vitais, área segura e ajuda pelo QR quando ele se perde.",
   "lang": "pt-BR",
   "id": "./",
   "start_url": "./?origem=app",

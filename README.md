@@ -21,7 +21,7 @@ ESP32 (coleira) ──Wi-Fi──> Firestore <──> Site do tutor (Leaflet)
 | Pasta | Conteúdo |
 |---|---|
 | `modelo3d/` | STLs para imprimir, `coleira.py` (modelo paramétrico) e `coleira_montada.glb` (montagem) |
-| `firmware/coleira_esp32/` | Código da ESP32 (`coleira_esp32.ino`, `config.h`, `telegram.h`, `certificados.h`) |
+| `firmware/coleira_esp32/` | Código da ESP32 (`coleira_esp32.ino`, `provisionamento.h` (Wi-Fi pelo celular e pareamento), `telegram.h`, `certificados.h` e o modelo `config.exemplo.h`) |
 | `site/` | Painel do tutor (`index.html`, `script.js`), página do QR (`perdido.html`), rede do bairro para vizinhos (`bairro.html`), login (`conta.js`), dados (`perfil-dados.js`, `encontros.js`, `comunidade.js`, `comunidade-ui.js`) e `firestore.rules` |
 
 ## 1. Site: rodar já, sem coleira
@@ -41,9 +41,28 @@ ESP32 (coleira) ──Wi-Fi──> Firestore <──> Site do tutor (Leaflet)
 2. Em *Authentication > Sign-in method*, ative **E-mail/senha** (tutores e vizinhos) e **Anônimo** (coleira e quem escaneia o QR, sem pedir dados).
 3. Em *Firestore > Regras*, cole o conteúdo de `site/firestore.rules` e publique.
 4. Em *Configurações do projeto > Seus apps*, copie o `firebaseConfig` para `site/firebase-config.js`.
-5. **Troque o `PET_ID`** (no `firebase-config.js` e no `config.h`) por algo difícil de adivinhar, por exemplo `rex-7k2q9m`. O primeiro a entrar no painel vira o dono do pet.
-6. Abra o site e **crie a sua conta**. Ela fica registrada como dona do pet em `acesso/{PET_ID}`. Os botões da área de testes continuam funcionando e gravam no Firestore como se fossem a coleira.
-7. Grave o firmware, abra o Monitor Serial e copie a linha **UID DA COLEIRA**. No site, vá em *Área de testes > Vincular a coleira* e cole. A partir daí só essa coleira (e você) gravam os dados do pet.
+5. Pronto: cada tutor cria a própria conta e cadastra os próprios pets pelo site (veja "Começar a usar"). Nada de `PET_ID` no código: o id de cada pet é sorteado no cadastro (ex.: `thor-7qgp`).
+
+## Começar a usar (primeiros passos)
+
+Quem abre o site pela primeira vez passa por seis passos. A lista aparece no Início e mostra o que falta; dá para parar e continuar depois.
+
+1. **Criar conta:** e-mail e senha.
+2. **Cadastrar o pet:** nome e espécie. Um tutor pode ter vários pets; troque pela lista abaixo do nome do pet, no menu lateral, ou em *Configurações > Coleira e pets*.
+3. **Parear a coleira:** digite o código dela (ex.: `K7M2-Q9XP`). Ele vem numa etiqueta com a coleira e aparece também na página de configuração do Wi-Fi.
+4. **Conectar a coleira ao Wi-Fi:** sem Wi-Fi salvo, a coleira cria a rede **Vitalar-XXXX** (LED piscando devagar). No celular, entre nela com a senha = código sem o traço; a página de configuração abre sozinha (ou acesse `192.168.4.1`). Escolha o Wi-Fi de casa (**2,4 GHz**) e salve. O site avisa quando a coleira aparecer.
+5. **Desenhar a área segura:** no mapa, "Usar minha localização" marca a casa; depois desenhe o contorno do terreno.
+6. **Imprimir o QR:** sai em 22 × 22 mm (tampa da coleira) e num cartão maior.
+
+Os passos 3 e 4 funcionam em qualquer ordem: se o código for digitado antes, ele fica guardado e o pareamento termina sozinho quando a coleira se conectar.
+
+**Como o pareamento é seguro** (regras do Firestore, testadas no emulador):
+- a coleira entra com uma conta anônima só dela e registra o próprio UID em `pareamento/{codigo}`;
+- só o dono do pet reivindica o código, e só uma vez; um código já pareado não pode ser pego por outra pessoa;
+- ninguém lista os códigos: só lê quem já sabe o código exato;
+- a coleira só grava os dados do pet dela; ao desfazer o pareamento (*Configurações > Coleira e pets*), ela perde o acesso na hora, percebe e volta a aguardar um novo pareamento.
+
+Limite conhecido do protótipo: quem tiver o código impresso pode tentar parear primeiro. Por isso a etiqueta vai **dentro da caixa**, e não na coleira. Num produto, o código seria assinado na fábrica.
 
 ### Quem pode ver o quê
 
@@ -56,8 +75,9 @@ ESP32 (coleira) ──Wi-Fi──> Firestore <──> Site do tutor (Leaflet)
 | Perfil do QR (nome, foto, recado, telefone, perdido) | `perfis/{pet}` | qualquer pessoa, só pelo id (não dá para listar) | tutor; a coleira só muda `perdido` |
 | Rede do bairro | `vizinhos`, `bairro`, `denuncias` | ver "Rede de alerta do bairro" | |
 | Selos de boa ação | `reconhecimentos` | qualquer pessoa logada (sem local nem contato) | só o dono do pet, por uma ajuda real |
+| Pareamento da coleira | `pareamento/{codigo}` | quem sabe o código (não dá para listar) | a coleira grava o UID dela; o dono do pet reivindica uma vez |
 
-A posição da coleira em casa revela o endereço, por isso ela nunca é pública. As regras foram testadas no emulador do Firebase com 123 casos (estranho, quem achou o pet, vizinho, coleira antiga, campos extras, área desenhada, tentativas de fraude nos selos), e o site foi testado de ponta a ponta contra os emuladores.
+A posição da coleira em casa revela o endereço, por isso ela nunca é pública. As regras foram testadas no emulador do Firebase com 154 casos (estranho, quem achou o pet, vizinho, coleira antiga, campos extras, área desenhada, fraude nos selos, pareamento nas duas ordens e tentativas de roubar um código), e o site foi testado de ponta a ponta contra os emuladores.
 
 **Testar com os emuladores (opcional):** `npx firebase emulators:start --only firestore,auth` (Firestore na porta 8089, Auth na 9099) e abra o site em `localhost` com `?emulador` no endereço.
 
@@ -209,10 +229,24 @@ Segurança da coleira: ela entra no Firebase com uma conta anônima própria (o 
 
 1. Instale a placa **esp32** (Espressif) e escolha "ESP32 Dev Module".
 2. Pelo Gerenciador de Bibliotecas, instale **UniversalTelegramBot**, **TinyGPSPlus**, **SparkFun MAX3010x Pulse and Proximity Sensor Library** e **ArduinoJson** (v7).
-3. Preencha `config.h`: Wi-Fi, `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY` (os mesmos do site), o token e os IDs do Telegram.
+3. Copie `config.exemplo.h` para `config.h` e preencha `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY` (os mesmos do site) e, se usar, o Telegram. **Wi-Fi e pet não vão mais no código:** são configurados pelo celular e pelo pareamento.
+   - Coleira antiga: se o seu `config.h` ainda tiver `WIFI_SSID`, `WIFI_SENHA`, `PET_ID` e `PET_NOME`, eles continuam valendo enquanto a memória da coleira estiver vazia. Para usar o fluxo novo, apague (ou comente) essas quatro linhas.
+   - Monitor Serial: `codigo` mostra o código e a rede; `config` abre a rede de configuração por 5 min; `esquecer` apaga Wi-Fi e pet (o código continua o mesmo).
 4. Grave e abra o Monitor Serial (115200). A linha `[debug] IR ...` mostra o valor do sensor. Anote o valor com a coleira no pet e fora dele e ajuste `LIMIAR_PRESENCA_IR` entre os dois.
 
 Como funciona: o núcleo 1 lê o GPS, o MAX30102 e a bateria e controla o LED. O núcleo 0 cuida do Wi-Fi e dos envios. Assim, as requisições HTTPS não atrapalham a leitura dos batimentos.
+
+**LED:** pisca devagar (1 s aceso, 1 s apagado) = rede de configuração aberta; duas piscadas a cada 2 s = conectada, falta parear; pisca-pisca duplo sem parar = modo pet perdido; rápido = fora da área.
+
+### Quanto a coleira grava (cota do Firebase)
+
+O plano grátis do Firebase tem 20.000 gravações e 50.000 leituras por dia. Antes, a coleira gravava o estado a cada 10 s (8.640 por dia) e só cabiam duas coleiras. Agora ela grava só quando algo muda:
+
+| Envia na hora | Envia com intervalo mínimo | Sem novidade |
+|---|---|---|
+| saiu/voltou da área, coleira tirada/colocada, modo perdido, alerta de saúde | andou 30 m (a cada 30 s em casa; 15 s fora da área ou no modo perdido), bateria caiu 5 pontos, GPS perdeu/achou sinal | "estou viva" a cada 5 min |
+
+Além disso, busca a área segura a cada 5 min, confere o modo perdido a cada 1 min e envia o resumo de saúde a cada 30 min. Num dia simulado (testado no código do firmware), a coleira faz **cerca de 300 gravações de estado** (uns 360 no total com saúde e alertas), o que dá umas **50 coleiras no plano grátis**. O site considera "sem sinal" depois de 7 min sem notícias. Os intervalos podem ser mudados no `config.h` (veja `config.exemplo.h`).
 
 ### Como a coleira decide que o pet saiu da área
 
