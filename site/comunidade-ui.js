@@ -221,6 +221,15 @@ export async function montarComunidade(raiz, opcoes = {}) {
     $('euTexto').innerHTML = `<b>${esc(vizinho.apelido)}</b>, ${esc(vizinho.bairro)}<br>Alertas num raio de ${vizinho.raio} km da sua região.${selo}`;
   }
 
+  // quem está procurando cada pet. Marca o pet ANTES de começar a ouvir: o primeiro aviso pode
+  // chegar na hora (sempre, na simulação) e redesenhar a tela, que pediria para ouvir de novo sem fim.
+  function acompanharAjudantes(id) {
+    if (pararAjud[id]) return;
+    pararAjud[id] = () => {};
+    const parar = ouvirAjudantes(id, (l) => { ajudantes[id] = l; renderLista(); if (pet && id === pet.id) renderMeu(); });
+    if (pararAjud[id]) pararAjud[id] = parar; else parar();   // se pararam enquanto isso, desliga
+  }
+
   function pararTudo() {
     pararAlertas?.(); pararAlertas = null;
     Object.values(pararAjud).forEach((f) => f?.()); Object.keys(pararAjud).forEach((k) => delete pararAjud[k]);
@@ -287,7 +296,7 @@ export async function montarComunidade(raiz, opcoes = {}) {
     const lista = visiveis();
     // ajudantes de cada alerta visível
     lista.forEach((a) => {
-      if (!pararAjud[a.pet]) pararAjud[a.pet] = ouvirAjudantes(a.pet, (l) => { ajudantes[a.pet] = l; renderLista(); if (pet && a.pet === pet.id) renderMeu(); });
+      acompanharAjudantes(a.pet);
     });
     // avisa só os alertas novos (não o do próprio pet)
     const ids = new Set(lista.map((a) => a.pet + '|' + (a.desde?.getTime() || '')));
@@ -399,7 +408,7 @@ export async function montarComunidade(raiz, opcoes = {}) {
     const ativo = meuAlerta?.status === 'ativo';
     const nome = esc(pet.nome());
     const rascunho = box.querySelector('textarea[name="descricao"]')?.value;
-    if (meuAlerta && !pararAjud[pet.id]) pararAjud[pet.id] = ouvirAjudantes(pet.id, (l) => { ajudantes[pet.id] = l; renderMeu(); renderLista(); });
+    if (meuAlerta) acompanharAjudantes(pet.id);
     const ajudMeu = meuAlerta ? ((ajudantes[pet.id] && ajudAtuais({ ...meuAlerta, pet: pet.id })) || []) : [];
     if (!ativo) {
       const perdido = pet.perdido();
@@ -423,7 +432,7 @@ export async function montarComunidade(raiz, opcoes = {}) {
       return;
     }
     const ajud = (ajudantes[pet.id] && ajudAtuais({ ...meuAlerta, pet: pet.id })) || [];
-    if (!pararAjud[pet.id]) pararAjud[pet.id] = ouvirAjudantes(pet.id, (l) => { ajudantes[pet.id] = l; renderMeu(); renderLista(); });
+    acompanharAjudantes(pet.id);
     const avs = avistAtuais();
     box.className = 'cartao bz-meu publicado';
     box.innerHTML = `

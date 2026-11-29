@@ -74,10 +74,11 @@ function gravarLocal(d) {
 }
 function ouvirLocal(fn) {
   const aoMudar = (e) => { if (!e.key || e.key === CHAVE) fn(lerLocal()); };
+  const aoEvento = () => fn(lerLocal());
   window.addEventListener('storage', aoMudar);
-  window.addEventListener(EVENTO, () => fn(lerLocal()));
+  window.addEventListener(EVENTO, aoEvento);
   fn(lerLocal());
-  return () => window.removeEventListener('storage', aoMudar);
+  return () => { window.removeEventListener('storage', aoMudar); window.removeEventListener(EVENTO, aoEvento); };
 }
 
 // ---------------------------------------------------------------- início
