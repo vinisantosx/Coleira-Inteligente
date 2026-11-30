@@ -22,6 +22,7 @@ ESP32 (coleira) ──Wi-Fi──> Firestore <──> Site do tutor (Leaflet)
 |---|---|
 | `modelo3d/` | STLs para imprimir, `coleira.py` (modelo paramétrico) e `coleira_montada.glb` (montagem) |
 | `firmware/coleira_esp32/` | Código da ESP32 (`coleira_esp32.ino`, `provisionamento.h` (Wi-Fi pelo celular e pareamento), `demo.h` (modo demonstração), `telegram.h`, `certificados.h` e o modelo `config.exemplo.h`) |
+| `PILOTO.md` | Plano do piloto com tutores reais: questionário de entrada, métricas e o que coletar no app |
 | `site/` | Painel do tutor (`index.html`, `script.js`), página do QR (`perdido.html`), rede do bairro para vizinhos (`bairro.html`), login (`conta.js`), dados (`perfil-dados.js`, `encontros.js`, `comunidade.js`, `comunidade-ui.js`) e `firestore.rules` |
 
 ## 1. Site: rodar já, sem coleira
@@ -326,3 +327,41 @@ Para mudar medidas (fita mais larga, outra bateria), edite os parâmetros no top
 - **Batimentos:** o sensor é óptico e falha em pelo denso. A leitura é uma estimativa.
 - **Tamanho:** o módulo principal (80 × 44 × 27 mm, ~120 g) serve para cães médios e grandes. Para gatos e cães pequenos, use um ESP32-C3 SuperMini e uma bateria menor.
 - **Segurança:** login, regras por dono e certificados já estão no projeto. Ainda faltam, para uso aberto ao público: limite de envios por pessoa (App Check ou Cloud Functions, plano Blaze), moderação ativa das denúncias e notificação push com o site fechado (Cloud Messaging). Hoje o aviso de pet perdido perto chega enquanto o site está aberto.
+
+## Melhorias futuras para comercialização
+
+O que falta para o Vitalar sair do protótipo e ser vendido. Antes de investir nestes pontos, o [plano do piloto](PILOTO.md) testa com tutores reais se o produto resolve o problema e quanto eles pagariam.
+
+### Posicionamento
+- **Vender pelo diferencial, não como "mais um rastreador":** aviso na hora da fuga, rede de vizinhos, plaquinha QR, saúde comparada com o próprio pet e nenhuma mensalidade obrigatória.
+- **Ser honesto sobre o alcance:** sem chip de dados, a coleira não rastreia o pet ao vivo longe de casa. A comunicação do produto precisa deixar isso claro.
+
+### Alcance fora de casa
+- **Versão premium com LTE-M/NB-IoT** (por exemplo, Nordic nRF9151 ou SIM7080G), com mensalidade para cobrir o chip de dados.
+- **Integração com as redes de achados do Google (Find Hub) e da Apple (Find My):** o celular de qualquer pessoa por perto informa onde está a coleira. Exige entrar nos programas de certificação dessas empresas.
+
+### Hardware de produto
+- **Placa própria (PCB):** ESP32-C3/S3 em módulo, GPS u-blox MAX-M10S, acelerômetro (LIS2DW12 ou BMI270) e carregador USB-C. Meta de tamanho: cerca de 50 × 30 × 15 mm e 30 a 35 g.
+- **Bateria de vários dias:** desligar o GPS em casa quando a coleira estiver no Wi-Fi e parada, com o acelerômetro acordando o GPS se o pet se mexer.
+- **Caixa resistente:** à prova d'água (meta IP67), que aguente mordida e impacto, sem cantos que machuquem o pet.
+- **Sensor de batimento confiável através do pelo,** ou trocar por medição por movimento durante o sono.
+- **Atualização do firmware pelo ar (OTA) e diagnóstico remoto.**
+
+### Regulamentação e jurídico
+- **Homologação na Anatel:** obrigatória para vender qualquer produto com Wi-Fi ou Bluetooth no Brasil. Usar módulos com certificado ajuda, mas o produto final passa pelo processo.
+- **LGPD:** política de privacidade, consentimento, exclusão de conta pelo próprio app e prazo para apagar dados. Localização é dado pessoal sensível.
+- **Código de Defesa do Consumidor:** garantia, troca, manual em português e suporte ao cliente.
+- **Saúde do pet:** comunicar como "acompanhamento" e "alerta para levar ao veterinário", nunca como diagnóstico.
+- **Marca e patentes:** registrar a marca "Vitalar" no INPI e checar patentes antes de lançar.
+
+### Software e operação
+- **Notificação push com o app fechado** (Firebase Cloud Messaging) e aviso de coleira sem sinal ou com bateria baixa.
+- **Proteção contra abuso:** App Check, limites por pessoa e moderação das denúncias (Cloud Functions, plano Blaze).
+- **Ambientes separados de teste e de produção,** com testes automáticos rodando a cada mudança (CI).
+- **Vários tutores por pet, histórico longo e relatório em PDF para o veterinário** (base do plano premium).
+- **Custos de nuvem por coleira acompanhados** (gravações e leituras do Firestore) para o preço cobrir a operação.
+
+### Negócio
+- **Custo de produção por coleira** comparado com o preço que o piloto mostrar que o tutor aceita.
+- **Plaquinha QR como produto de entrada:** sem rádio, não precisa de homologação e pode ser vendida antes da coleira.
+- **Parcerias B2B:** clínicas veterinárias, creches e hotéis, planos de saúde pet e ONGs de adoção.
