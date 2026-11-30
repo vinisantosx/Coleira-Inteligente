@@ -153,3 +153,34 @@ export function renderPassos(el, passos, { aoEsconder } = {}) {
   el.querySelectorAll('[data-passo]').forEach((b) => b.addEventListener('click', () => passos.find((p) => p.id === b.dataset.passo)?.acao.fn()));
   el.querySelector('[data-esconder]').addEventListener('click', () => aoEsconder?.());
 }
+
+// Modo passeio: escolher por quanto tempo os alertas de saída ficam pausados.
+// aoComecar(minutos) grava o passeio; o diálogo fecha quando der certo.
+export const DURACOES_PASSEIO = [[30, '30 min'], [60, '1 hora'], [120, '2 horas'], [180, '3 horas']];
+export function abrirPasseio({ nomePet, aoComecar }) {
+  const d = dialogo(`
+    <form class="passo-form" novalidate>
+      <h2>Sair para passear com ${esc(nomePet)}</h2>
+      <p>Os alertas de saída ficam pausados enquanto vocês passeiam. O passeio acaba sozinho quando ${esc(nomePet)} voltar para a área segura.</p>
+      <fieldset class="forma-area">
+        <legend>Por quanto tempo, no máximo?</legend>
+        <div class="escolha">${DURACOES_PASSEIO.map(([m, t]) =>
+          `<label><input type="radio" name="minutos" value="${m}" ${m === 60 ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
+      </fieldset>
+      <p class="dica">Se o tempo acabar e ${esc(nomePet)} ainda estiver fora, o alerta de saída dispara normalmente. Ligue ainda em casa: longe do Wi-Fi a coleira não fica sabendo do passeio.</p>
+      <p class="qr-status" role="status"></p>
+      <div class="dialogo-acoes">
+        <button type="button" class="botao" data-fechar>Cancelar</button>
+        <button type="submit" class="botao primario">Começar o passeio</button>
+      </div>
+    </form>`);
+  const form = d.querySelector('form'), st = form.querySelector('.qr-status');
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const botao = form.querySelector('[type=submit]');
+    botao.disabled = true; st.textContent = 'Ligando...'; st.className = 'qr-status';
+    try { await aoComecar(Number(form.minutos.value)); d.close(); }
+    catch (err) { console.error(err); st.textContent = 'Não foi possível ligar o passeio: ' + err.message; st.className = 'qr-status erro'; botao.disabled = false; }
+  });
+  return d;
+}

@@ -24,6 +24,7 @@
       "normal" do pet (media movel de ~7 dias, guardada na memoria flash)
     - depois de 3 dias aprendendo, avisa quando o batimento em repouso foge do normal dele
     alertas/{auto}       <- historico de eventos (escrito pela coleira)
+    config/passeio       <- modo passeio: {ate, em}, ligado pelo tutor antes de sair com o pet
     config/demo          <- comandos do modo demonstracao (so com #define MODO_DEMO, ver demo.h)
 */
 #include <WiFi.h>
@@ -63,6 +64,9 @@ void conferirPareamento();   // definida mais abaixo
   #ifndef INTERVALO_PERDIDO_MS
   #define INTERVALO_PERDIDO_MS    8000UL
   #endif
+  #ifndef INTERVALO_PASSEIO_MS
+  #define INTERVALO_PASSEIO_MS    5000UL
+  #endif
   #ifndef DEMO_AVISA_SENSOR
   #define DEMO_AVISA_SENSOR          0   // tirar o dedo do sensor nao vira alerta (muitos visitantes)
   #endif
@@ -92,6 +96,9 @@ void conferirPareamento();   // definida mais abaixo
 #ifndef INTERVALO_RESUMO_MS
 #define INTERVALO_RESUMO_MS  1800000UL   // resumo de saude do dia a cada 30 min (e na virada do dia)
 #endif
+#ifndef INTERVALO_PASSEIO_MS
+#define INTERVALO_PASSEIO_MS   30000UL   // confere o modo passeio a cada 30 s (o site espera a coleira confirmar)
+#endif
 
 // ------------------------------------------------ estado compartilhado
 struct Estado {
@@ -112,6 +119,8 @@ struct Estado {
   unsigned long fixEm = 0;     // millis() da ultima posicao valida
   uint8_t demoFase = 0;        // modo demonstracao: 0 = desligado (ver demo.h)
   bool   usb = false;          // alimentada pelo USB, sem bateria (ALIMENTACAO_USB)
+  uint32_t passeioAte = 0;     // modo passeio: ate quando (hora UTC em segundos); 0 = desligado
+  bool   emPasseio = false;    // passeio valendo agora (a coleira confirma isso ao site)
 };
 struct Dia {                   // acumulado do dia (vai para saude/{PET_ID}_{data})
   char   data[11] = "";        // "AAAA-MM-DD" na hora local; vazio ate o NTP sincronizar
@@ -132,7 +141,7 @@ struct Area {
 };
 
 enum TipoEvento : uint8_t { SAIU_AREA, VOLTOU_AREA, COLEIRA_REMOVIDA, COLEIRA_COLOCADA, BATERIA_BAIXA,
-                           BATIMENTO_ALTO, BATIMENTO_BAIXO };
+                           BATIMENTO_ALTO, BATIMENTO_BAIXO, SAIU_PASSEIO, VOLTOU_PASSEIO };
 struct Evento { TipoEvento tipo; double lat, lng; };
 
 Estado estado;
@@ -149,6 +158,20 @@ MAX30105 sensor;
 bool sensorOk = false;
 volatile long ultimoIR = 0;
 volatile int8_t perdidoMudouPeloSite = -1;   // 1 ligou, 0 desligou, -1 nada (avisa o Telegram)
+
+// ------------------------------------------------ modo passeio
+// O tutor liga no site antes de sair com o pet (pets/{pet}/config/passeio = {ate, em}).
+// Saindo da area com o passeio valendo, a saida e registrada sem alarme. O passeio acaba
+// quando o pet volta para a area, quando o tempo acaba ou quando o modo perdido e ligado.
+// Se o tempo acabar com o pet ainda fora, vira uma saida normal: alerta e LED de "estou fora".
+bool saiuEmPasseio = false;                  // nucleo 1: a saida atual aconteceu durante um passeio
+double saidaLat = 0, saidaLng = 0;           // onde ele saiu (vai no alerta se o passeio acabar fora)
+volatile bool passeioTerminou = false;       // nucleo 1 -> 0: voltou para casa, esquecer este passeio
+
+bool passeioValendo(const Estado &e) {
+  time_t agora = time(nullptr);
+  return agora > 1700000000 && e.passeioAte > (uint32_t)agora && !e.perdido;   // sem hora certa: alertas normais
+}
 
 // ------------------------------------------------ batimentos
 const byte N_MEDIA = 6;
@@ -478,9 +501,38 @@ void lerGPS() {
   seguidas = 0;
   estado.dentroArea = apontaDentro;
   double la = latTroca, ln = lngTroca;
+  TipoEvento tipo;
+  if (apontaDentro) {
+    tipo = saiuEmPasseio ? VOLTOU_PASSEIO : VOLTOU_AREA;
+    if (saiuEmPasseio) { estado.passeioAte = 0; estado.emPasseio = false; passeioTerminou = true; }   // voltou: fim do passeio
+    saiuEmPasseio = false;
+  } else {
+    saiuEmPasseio = passeioValendo(estado);
+    saidaLat = la; saidaLng = ln;
+    tipo = saiuEmPasseio ? SAIU_PASSEIO : SAIU_AREA;
+  }
   xSemaphoreGive(trava);
-  Serial.printf("[area] %s (%.0f m do limite, margem %.0f m)\n", apontaDentro ? "voltou" : "saiu", limite, margem);
-  enviarEvento(apontaDentro ? VOLTOU_AREA : SAIU_AREA, la, ln);
+  Serial.printf("[area] %s%s (%.0f m do limite, margem %.0f m)\n", apontaDentro ? "voltou" : "saiu",
+                (tipo == SAIU_PASSEIO || tipo == VOLTOU_PASSEIO) ? " (passeio)" : "", limite, margem);
+  enviarEvento(tipo, la, ln);
+}
+
+// Roda 1x por segundo: mantem "emPasseio" em dia e, se o passeio acabou com o pet fora, vira alerta.
+void cuidarPasseio() {
+  static unsigned long ult = 0;
+  if (millis() - ult < 1000) return;
+  ult = millis();
+  xSemaphoreTake(trava, portMAX_DELAY);
+  bool vale = passeioValendo(estado), fora = !estado.dentroArea;
+  estado.emPasseio = vale;
+  bool virouFuga = saiuEmPasseio && fora && !vale;
+  if (virouFuga) saiuEmPasseio = false;
+  double la = saidaLat, ln = saidaLng;
+  xSemaphoreGive(trava);
+  if (virouFuga) {
+    Serial.println("[passeio] acabou (tempo ou modo perdido) e o pet nao voltou: alerta de saida");
+    enviarEvento(SAIU_AREA, la, ln);    // fora de casa fica na fila ate achar o Wi-Fi
+  }
 }
 
 void atualizarLED() {
@@ -493,6 +545,7 @@ void atualizarLED() {
   if (emConfiguracao)            ligado = (t / 1000) % 2;                       // devagar: rede Vitalar-XXXX aberta
   else if (aguardandoPareamento) ligado = (t % 2000) < 80 || ((t % 2000) > 240 && (t % 2000) < 320);  // 2 piscadas: falta parear
   else if (perdido)   ligado = c < 70 || (c > 140 && c < 210); // pisca-pisca duplo sem parar: modo perdido
+  else if (fora && saiuEmPasseio) ligado = (t % 3000) < 60;    // passeio: uma piscada calma a cada 3 s
   else if (fora) ligado = (t / 150) % 2;               // pisca rapido: "estou fora de casa"
   else if (!fix) ligado = (t % 2000) < 40;             // procurando satelites
   else           ligado = (t % 5000) < 40;             // ok, em casa
@@ -714,7 +767,13 @@ int publicarEstado(const Estado &e) {
   f["baseRepouso"]["integerValue"] = String((int)lround(b.media));
   f["baseDesvio"]["doubleValue"] = round(sqrtf(b.var) * 10) / 10.0;
   f["baseDias"]["integerValue"] = String(b.dias);
-  if (e.usb) f["usb"]["booleanValue"] = true;                 // sem bateria: o site mostra "USB"
+  if (e.usb) f["usb"]["booleanValue"] = true;
+  if (e.emPasseio) {                                           // confirma ao site: "pode sair"
+    f["emPasseio"]["booleanValue"] = true;
+    time_t ate = e.passeioAte; struct tm u; gmtime_r(&ate, &u);
+    char b[25]; strftime(b, sizeof(b), "%Y-%m-%dT%H:%M:%SZ", &u);
+    f["passeioAte"]["timestampValue"] = b;
+  }                 // sem bateria: o site mostra "USB"
 #ifdef MODO_DEMO
   f["demo"]["booleanValue"] = true;                            // o site mostra "posicao simulada"
   f["demoFase"]["stringValue"] = nomeFaseDemo(e.demoFase);
@@ -737,12 +796,14 @@ const char *textoEvento(TipoEvento t) {
     case COLEIRA_COLOCADA: return "esta com a coleira de novo";
     case BATIMENTO_ALTO:   return "esta com o batimento em repouso acima do normal dele";
     case BATIMENTO_BAIXO:  return "esta com o batimento em repouso abaixo do normal dele";
+    case SAIU_PASSEIO:     return "saiu para passear (alertas de saida pausados)";
+    case VOLTOU_PASSEIO:   return "voltou do passeio";
     default:               return "esta com a bateria da coleira baixa";
   }
 }
 const char *codigoEvento(TipoEvento t) {
   const char *c[] = {"saiu_area", "voltou_area", "coleira_removida", "coleira_colocada", "bateria_baixa",
-                     "batimento_alto", "batimento_baixo"};
+                     "batimento_alto", "batimento_baixo", "saiu_passeio", "voltou_passeio"};
   return c[t];
 }
 
@@ -952,6 +1013,41 @@ void conferirPareamento() {
   }
 }
 
+// "2026-11-30T15:30:00.123Z" -> segundos UTC (0 se invalido)
+uint32_t lerHoraISO(const char *s) {
+  int a, m, d, h, mi, se;
+  if (!s || sscanf(s, "%4d-%2d-%2dT%2d:%2d:%2d", &a, &m, &d, &h, &mi, &se) != 6) return 0;
+  a -= m <= 2;                                   // dias desde 1970 (algoritmo de Howard Hinnant)
+  long era = (a >= 0 ? a : a - 399) / 400;
+  unsigned yoe = (unsigned)(a - era * 400);
+  unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  long dias = era * 146097 + (long)doe - 719468;
+  return (uint32_t)(dias * 86400L + h * 3600L + mi * 60L + se);
+}
+
+// Modo passeio: le pets/{pet}/config/passeio. Um passeio que ja terminou (o pet voltou) nao vale de novo.
+void buscarPasseio() {
+  static String ultimoEm, encerradoEm;
+  static String petVisto;
+  if (petVisto != petId) { petVisto = petId; ultimoEm = ""; encerradoEm = ""; }
+  if (passeioTerminou) { encerradoEm = ultimoEm; passeioTerminou = false; }
+  String resp;
+  int cod = requisicao("GET", urlFirestore("pets/" + petId + "/config/passeio"), "", &resp);
+  uint32_t ate = 0;
+  if (cod == 200) {
+    JsonDocument doc;
+    if (deserializeJson(doc, resp)) return;
+    ultimoEm = doc["fields"]["em"]["timestampValue"] | "";
+    if (ultimoEm != encerradoEm) ate = lerHoraISO(doc["fields"]["ate"]["timestampValue"] | "");
+  } else if (cod != 404) return;               // erro de rede: mantem o que sabia
+  xSemaphoreTake(trava, portMAX_DELAY);
+  bool mudou = estado.passeioAte != ate;
+  estado.passeioAte = ate;
+  xSemaphoreGive(trava);
+  if (mudou) Serial.printf("[passeio] %s\n", ate ? "ligado pelo site" : "desligado");
+}
+
 #ifdef MODO_DEMO
 // Comando do app (pets/{pet}/config/demo = {acao, em}). So vale o que chegar depois que a
 // pulseira ligou: o ultimo comando antigo e ignorado para nao repetir uma "saida" de ontem.
@@ -981,7 +1077,7 @@ void buscarPedidoDemo() {
 // Decide se o estado vai para o Firebase agora. Mudancas importantes vao na hora;
 // movimento vai com intervalo minimo; sem nada novo, so o "estou viva".
 enum MotivoEnvio : uint8_t { NAO_ENVIA, ENVIO_PRIMEIRO, ENVIO_AREA, ENVIO_COLEIRA, ENVIO_PERDIDO, ENVIO_SAUDE,
-                             ENVIO_BATERIA, ENVIO_GPS, ENVIO_ANDOU, ENVIO_VIVA, ENVIO_DEMO };
+                             ENVIO_BATERIA, ENVIO_GPS, ENVIO_ANDOU, ENVIO_VIVA, ENVIO_DEMO, ENVIO_PASSEIO };
 MotivoEnvio motivoEnvio(const Estado &e, const Estado &ult, bool jaEnviou, unsigned long desde) {
   if (!jaEnviou) return ENVIO_PRIMEIRO;
   if (e.dentroArea != ult.dentroArea) return ENVIO_AREA;
@@ -989,6 +1085,7 @@ MotivoEnvio motivoEnvio(const Estado &e, const Estado &ult, bool jaEnviou, unsig
   if (e.perdido != ult.perdido) return ENVIO_PERDIDO;
   if (e.saudeAlerta != ult.saudeAlerta) return ENVIO_SAUDE;
   if (e.demoFase != ult.demoFase) return ENVIO_DEMO;     // so muda no modo demonstracao
+  if (e.emPasseio != ult.emPasseio || (e.emPasseio && e.passeioAte != ult.passeioAte)) return ENVIO_PASSEIO;
   bool agitado = !e.dentroArea || e.perdido;
   unsigned long minimo = agitado ? ENVIO_MIN_FORA_MS : ENVIO_MIN_MS;
   if (desde >= minimo) {
@@ -1001,7 +1098,7 @@ MotivoEnvio motivoEnvio(const Estado &e, const Estado &ult, bool jaEnviou, unsig
 }
 
 void tarefaRede(void *) {
-  unsigned long ultEnvio = 0, ultArea = 0, ultPerdido = 0;
+  unsigned long ultEnvio = 0, ultArea = 0, ultPerdido = 0, ultPasseio = 0;
 #ifdef MODO_DEMO
   unsigned long ultDemo = 0;
 #endif
@@ -1021,6 +1118,7 @@ void tarefaRede(void *) {
 
     if (primeira || millis() - ultArea > INTERVALO_AREA_MS) { buscarArea(); ultArea = millis(); }
     if (primeira || millis() - ultPerdido > INTERVALO_PERDIDO_MS) { buscarModoPerdido(); ultPerdido = millis(); }
+    if (primeira || passeioTerminou || millis() - ultPasseio > INTERVALO_PASSEIO_MS) { buscarPasseio(); ultPasseio = millis(); }
 #ifdef MODO_DEMO
     if (primeira || millis() - ultDemo > DEMO_CONSULTA_MS) { buscarPedidoDemo(); ultDemo = millis(); }
 #endif
@@ -1091,6 +1189,7 @@ void loop() {
   lerSensorCardiaco();
   lerBateria();
   avaliarMinuto();
+  cuidarPasseio();
   atualizarLED();
 
   // depuracao: mostra o IR para calibrar LIMIAR_PRESENCA_IR

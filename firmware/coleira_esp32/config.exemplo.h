@@ -56,6 +56,7 @@
 // #define INTERVALO_AREA_MS     300000  // busca a area segura a cada 5 min
 // #define INTERVALO_PERDIDO_MS   60000  // confere o modo perdido a cada 1 min
 // #define INTERVALO_RESUMO_MS  1800000  // resumo de saude do dia a cada 30 min
+// #define INTERVALO_PASSEIO_MS   30000  // confere o modo passeio a cada 30 s (o site espera a confirmacao)
 
 // --- Saude comparada com o proprio pet ---
 #define FUSO_HORARIO_S        (-3 * 3600)  // Bahia/Brasilia: UTC-3

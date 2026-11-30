@@ -154,6 +154,11 @@ service cloud.firestore {
         && pontoOk(l, 10) && pontoOk(l, 11) && pontoOk(l, 12) && pontoOk(l, 13) && pontoOk(l, 14)
         && pontoOk(l, 15);
     }
+    function passeioValido(d) {
+      return d.keys().hasOnly(['ate', 'em'])
+        && d.em == request.time
+        && d.ate is timestamp && d.ate > request.time && d.ate <= request.time + duration.value(4, 'h');
+    }
     function demoValido(d) {
       return d.keys().hasOnly(['acao', 'em'])
         && d.acao in ['casa', 'sair', 'voltar', 'passeio', 'gps']
@@ -173,7 +178,10 @@ service cloud.firestore {
 
       match /config/{doc} {
         allow read: if ehDonoOuColeira(pet);
-        allow write: if ehDonoOuColeira(pet) && doc != 'demo' && (doc != 'area' || areaValida(request.resource.data));
+        allow write: if ehDonoOuColeira(pet) && !(doc in ['demo', 'passeio']) && (doc != 'area' || areaValida(request.resource.data));
+        // modo passeio: so o tutor liga, por no maximo 4 h; a coleira so le
+        allow create, update: if doc == 'passeio' && ehDono(pet) && passeioValido(request.resource.data);
+        allow delete: if doc == 'passeio' && ehDono(pet);
         // modo demonstracao (exposicao): so o tutor manda o comando; a pulseira so le.
         // A pulseira so obedece se foi gravada com MODO_DEMO (uma coleira normal ignora).
         allow create, update: if doc == 'demo' && ehDono(pet) && demoValido(request.resource.data);

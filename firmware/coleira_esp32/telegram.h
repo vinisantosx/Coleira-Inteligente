@@ -131,7 +131,8 @@ void enviarStatus(const String &chatId) {
   xSemaphoreGive(trava);
   String m = "🐾 Status de " + petNome + "\n\n";
   if (e.perdido) m += "🚨 MODO PET PERDIDO LIGADO\n";
-  m += String(e.dentroArea ? "🏠 Dentro" : "🚨 FORA") + " da área segura (" + String((int)e.distancia) + " m de casa)\n";
+  if (e.emPasseio) m += "🐕 Em passeio (alertas de saída pausados)\n";
+  m += String(e.dentroArea ? "🏠 Dentro" : e.emPasseio ? "🐕 Fora" : "🚨 FORA") + " da área segura (" + String((int)e.distancia) + " m de casa)\n";
   m += String(e.coleiraNoPet ? "✅ Coleira no pet" : "⚠️ Coleira REMOVIDA") + "\n";
   m += "❤️ Batimentos: " + (e.coleiraNoPet && e.bpm ? String(e.bpm) + " bpm" : String("sem leitura")) + "\n";
   m += "🔋 Bateria: " + String(e.bateriaPct) + "%\n";
@@ -266,6 +267,7 @@ String textoTelegram(TipoEvento t) {
 }
 
 void alertaTelegram(TipoEvento tipo, double lat, double lng) {
+  if (tipo == SAIU_PASSEIO || tipo == VOLTOU_PASSEIO) return;   // passeio com o tutor: nada de alarme
   String texto = petNome + " " + textoTelegram(tipo);
   String icone = tipo == SAIU_AREA ? "🚨 " : tipo == VOLTOU_AREA ? "🏠 " : tipo == COLEIRA_REMOVIDA ? "⚠️ " :
                  tipo == COLEIRA_COLOCADA ? "✅ " : tipo == BATERIA_BAIXA ? "🔋 " : "❤️ ";

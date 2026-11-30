@@ -1,7 +1,7 @@
 import { AREA_PADRAO, SEM_SINAL_SEGUNDOS } from './firebase-config.js';
 import { PET_ID, PET_NOME, PET_PADRAO, trocarPet } from './pet-atual.js';
 import { listarMeusPets, acompanharPareamento, desparear, coleiraLocal, atualizarNomeLocal, ESPECIES } from './pets.js';
-import { abrirCadastroPet, abrirParear, abrirWifi, renderPassos } from './cadastro.js';
+import { abrirCadastroPet, abrirParear, abrirWifi, renderPassos, abrirPasseio } from './cadastro.js';
 import {
   configurado, abrirFirestore, PERFIL_PADRAO, perfilLocal, salvarPerfilLocal, avistamentosLocais,
   adicionarAvistamentoLocal, CHAVE_PERFIL, CHAVE_AVISTAMENTOS, telefoneWhatsApp, telefoneBonito, urlPaginaQR, reduzirFoto
@@ -45,6 +45,8 @@ let pilhaDesfazer = [];                                   // versões anteriores
 let movendoCasa = false;
 let desenho = null;                                       // cantos marcados no "Desenhar ponto a ponto"
 let ultimoEstado = null;
+let passeio = null;              // modo passeio: { ate: Date, em: Date } (ver "modo passeio")
+let passeioAcabouEm = null;      // para explicar o alarme quando o tempo acabou com o pet fora
 let anterior = { fora: null, coleiraNoPet: null };
 let alertasLocais = [];
 const historicoBpm = [];
@@ -236,6 +238,11 @@ function renderEstado(e, novo = true) {
   // continua chegando fora da área. Uma coleira normal fora de casa fica sem internet.
   const aoVivo = !!e.demo && temPosicao;
   renderDemo(e);
+  // Modo passeio: saída combinada com o tutor (a coleira confirmou o passeio e ele ainda vale).
+  // Acabou o tempo com o pet fora: vira alarme, como na coleira.
+  const emPasseioFora = fora && !!e.emPasseio && passeioAtivo();
+  const foraAlarme = fora && !emPasseioFora;
+  cuidarFimPasseio(e, fora);
 
   // Sem conectividade móvel: fora da área não há posição ao vivo.
   // Guardamos só o ponto em que ele saiu e mostramos esse "último ponto registrado".
@@ -296,17 +303,20 @@ function renderEstado(e, novo = true) {
 
   // mapa: dentro da área, a posição sincronizada; fora, o último ponto registrado
   if (ponto) {
-    marcadorPet.setIcon(iconePet(fora));
+    marcadorPet.setIcon(iconePet(foraAlarme));
     moverSuave(marcadorPet, [ponto.lat, ponto.lng]);
-    marcadorPet.bindPopup(fora
+    marcadorPet.bindPopup(emPasseioFora
+      ? `<b>${nomePet()}</b> saiu para passear às ${fmtHora(saida.em)}.<br>${aoVivo ? 'Posição simulada ao vivo (demonstração).' : 'Ponto em que ele saiu.'}`
+      : fora
       ? `<b>${nomePet()}</b> saiu da área segura às ${fmtHora(saida.em)}.<br>${aoVivo ? 'Posição simulada ao vivo (demonstração).' : 'Último ponto registrado pela coleira.'}`
       : `<b>${nomePet()}</b> está dentro da área segura${e.demo ? ' (posição simulada)' : ''}`);
     if (novo && (!fora || aoVivo)) adicionarPegada(e.lat, e.lng);
   }
-  atualizarMini(ponto, fora);
+  atualizarMini(ponto, foraAlarme);
 
-  atualizarStatus(e, fora, dist);
-  if (novo) verificarMudancas(e, fora);
+  atualizarStatus(e, foraAlarme, dist, emPasseioFora);
+  if (novo) verificarMudancas(e, foraAlarme);
+  renderBotaoPasseio(fora);
   if (novo && Date.now() - ultimoRenderSaude > 3000) renderSaude();
 }
 
@@ -347,13 +357,13 @@ function desenharPatas(camada) {
 const LIMITE_SEM_SINAL_S = Math.max(SEM_SINAL_SEGUNDOS || 0, 420);
 const semSinal = (e) => e?.atualizadoEm && (Date.now() - e.atualizadoEm.getTime()) / 1000 > LIMITE_SEM_SINAL_S;
 
-const ICONE_ESTADO = { dentro: 'i-casa', fora: 'i-corre', 'sem-sinal': 'i-relogio', aguardando: 'i-mapa', encontrado: 'i-check', perdido: 'i-megafone' };
+const ICONE_ESTADO = { dentro: 'i-casa', passeio: 'i-pata', fora: 'i-corre', 'sem-sinal': 'i-relogio', aguardando: 'i-mapa', encontrado: 'i-check', perdido: 'i-megafone' };
 
 // encontro ainda não encerrado = alguém confirmou pelo QR que está com o pet / viu o pet
 const encontroAtivo = () => encontros.find((x) => x.status !== 'resolvido') || null;
 const quemAchou = (enc) => enc?.achador?.nome?.trim() || 'Uma pessoa';
 
-function atualizarStatus(e, fora, dist) {
+function atualizarStatus(e, fora, dist, emPasseioFora = false) {
   e = e || { coleiraNoPet: true };
   const enc = encontroAtivo();
   let estado, etiqueta, texto;
@@ -362,6 +372,13 @@ function atualizarStatus(e, fora, dist) {
     texto = `${nomePet()} foi encontrado por ${quemAchou(enc)} às ${fmtHora(enc.criadoEm)}`
       + (enc.estadoPet ? ` (${(ESTADO_PET[enc.estadoPet] || '').toLowerCase()})` : '')
       + `. ${enc.status === 'a_caminho' ? 'Você avisou que está a caminho.' : 'O ponto exato está no mapa.'}`;
+  } else if (emPasseioFora) {
+    estado = 'passeio'; etiqueta = 'Em passeio';
+    texto = `Saiu para passear às ${fmtHora(saida?.em)}. Os alertas de saída estão pausados até ${fmtHoraCurta(passeio.ate)}`
+      + `. Se ${nomePet()} não voltar até lá, o alerta dispara.`;
+  } else if (fora && !perfil.perdido && saidaNoPasseio()) {
+    estado = 'fora'; etiqueta = 'Fora da área';
+    texto = `O passeio acabou às ${fmtHoraCurta(passeio?.ate || passeioAcabouEm)} e ${nomePet()} ainda não voltou para a área segura.`;
   } else if (fora) {
     estado = 'fora'; etiqueta = 'Fora da área';
     texto = e.demo
@@ -376,6 +393,8 @@ function atualizarStatus(e, fora, dist) {
   } else {
     estado = 'dentro'; etiqueta = 'Em casa';
     texto = `${nomePet()} está dentro da área segura.`;
+    const p = textoPasseioEmCasa(e);
+    if (p) { etiqueta = p.etiqueta; texto = p.texto; estado = p.estado || estado; }
   }
   if (perfil.perdido && !enc) {
     etiqueta = 'Modo perdido';
@@ -488,6 +507,7 @@ function desenharBpm() {
 const TIPO = {
   saiu_area: ['grave', 'i-corre'], coleira_removida: ['grave', 'i-tag'], bateria_baixa: ['aviso', 'i-bateria'],
   voltou_area: ['bom', 'i-casa'], coleira_colocada: ['bom', 'i-check'],
+  saiu_passeio: ['achado', 'i-pata'], voltou_passeio: ['bom', 'i-casa'],
   avistamento: ['achado', 'i-olho'], batimento_alto: ['aviso', 'i-coracao'], batimento_baixo: ['aviso', 'i-coracao'], modo_perdido: ['grave', 'i-megafone'], pet_encontrado: ['bom', 'i-check']
 };
 const chaveAlerta = (a) => a.id || `${a.data?.getTime?.()}|${a.lat}|${a.mensagem}`;
@@ -945,13 +965,25 @@ async function passoSimulador(forcar = false) {
   await salvarDiaSim(hoje);
   sim.bateria = Math.max(5, sim.bateria - 0.01);
 
+  const passeioVale = passeioAtivo() && sim.passeioEncerrado !== passeio.em.getTime();
   if (dentro !== sim.dentro) {
     sim.dentro = dentro;
-    await registrarAlerta(dentro ? 'voltou_area' : 'saiu_area', `${nomePet()} ${dentro ? 'voltou para a área segura' : 'saiu da área segura'}`);
+    if (!dentro) sim.saiuEmPasseio = passeioVale;
+    const tipo = dentro ? (sim.saiuEmPasseio ? 'voltou_passeio' : 'voltou_area') : (sim.saiuEmPasseio ? 'saiu_passeio' : 'saiu_area');
+    const texto = { voltou_passeio: 'voltou do passeio', voltou_area: 'voltou para a área segura',
+      saiu_passeio: 'saiu para passear (alertas de saída pausados)', saiu_area: 'saiu da área segura' }[tipo];
+    if (dentro && sim.saiuEmPasseio) { sim.passeioEncerrado = passeio?.em?.getTime(); sim.saiuEmPasseio = false; }
+    await registrarAlerta(tipo, `${nomePet()} ${texto}`);
+  } else if (!dentro && sim.saiuEmPasseio && !passeioVale) {
+    sim.saiuEmPasseio = false;          // o passeio acabou com o pet fora: vira saída normal
+    await registrarAlerta('saiu_area', `${nomePet()} saiu da área segura`);
   }
+  estado.emPasseio = passeioAtivo() && sim.passeioEncerrado !== passeio.em.getTime();
+  if (estado.emPasseio) estado.passeioAte = passeio.ate;
+  if (estado.emPasseio !== sim.emPasseioEnviado) { sim.emPasseioEnviado = estado.emPasseio; forcar = true; }
 
   // fora da área a coleira está longe do Wi-Fi de casa: só o registro da saída chega
-  if (!dentro && !sim.demo) {
+  if (!dentro && !sim.demo && !forcar) {
     if (sim.saidaEnviada) return;
     sim.saidaEnviada = true;
     forcar = true;
@@ -1007,6 +1039,94 @@ let timerSim = null;
 function ligarSimulador() {
   if (!timerSim) timerSim = setInterval(() => passoSimulador().catch(console.error), 1000);
 }
+// ============================================================ modo passeio
+// O tutor liga antes de sair com o pet: a coleira registra a saída sem alarme. Fica num
+// documento privado (pets/{pet}/config/passeio), nunca na página do QR: ninguém de fora
+// fica sabendo que a casa está vazia. Acaba sozinho quando o pet volta, quando o tempo
+// acaba (aí vira alarme se ele ainda estiver fora) ou quando o modo perdido é ligado.
+const CHAVE_PASSEIO = 'vitalar-passeio-' + PET_ID;
+const passeioAtivo = () => !!passeio && passeio.ate > new Date() && !perfil.perdido;
+const fmtHoraCurta = (d) => d ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '-';
+const chaveConfirmou = () => passeio ? CHAVE_PASSEIO + '-ok-' + passeio.em.getTime() : '';
+
+function definirPasseio(p) {
+  const antes = passeio;
+  passeio = p && p.ate && p.em ? { ate: p.ate, em: p.em } : null;
+  if (antes && passeio === null && antes.ate <= new Date()) passeioAcabouEm = antes.ate;
+  if (passeio) passeioAcabouEm = null;
+  if (ultimoEstado) renderEstado(ultimoEstado, false); else renderBotaoPasseio(false);
+}
+function lerPasseioLocal() {
+  try {
+    const d = JSON.parse(localStorage.getItem(CHAVE_PASSEIO));
+    return d ? { ate: new Date(d.ate), em: new Date(d.em) } : null;
+  } catch { return null; }
+}
+
+async function comecarPasseio(minutos) {
+  const ate = new Date(Date.now() + minutos * 60e3);
+  if (db) await fs.setDoc(fs.doc(db, 'pets', PET_ID, 'config', 'passeio'), { ate, em: fs.serverTimestamp() });
+  else {
+    const p = { ate, em: new Date() };
+    try { localStorage.setItem(CHAVE_PASSEIO, JSON.stringify(p)); } catch { /* ok */ }
+    definirPasseio(p);
+  }
+}
+async function encerrarPasseio() {
+  try { Object.keys(localStorage).filter((k) => k.startsWith(CHAVE_PASSEIO + '-ok-')).forEach((k) => localStorage.removeItem(k)); } catch { /* ok */ }
+  if (db) await fs.deleteDoc(fs.doc(db, 'pets', PET_ID, 'config', 'passeio'));
+  else { try { localStorage.removeItem(CHAVE_PASSEIO); } catch { /* ok */ } definirPasseio(null); }
+}
+
+// O pet saiu durante um passeio que já acabou (o tempo venceu com ele fora)?
+function saidaNoPasseio() {
+  const fim = passeio?.ate || passeioAcabouEm;
+  return !!fim && !passeioAtivo() && !!saida?.em && saida.em >= (passeio?.em || 0) && saida.em < fim;
+}
+
+// Com o passeio ligado e o pet em casa: a coleira já confirmou? (fora de casa ela fica sem internet)
+function textoPasseioEmCasa(e) {
+  if (!passeioAtivo()) return null;
+  const ate = fmtHoraCurta(passeio.ate);
+  if (e.emPasseio) return { estado: 'passeio', etiqueta: 'Pode sair', texto: `A coleira confirmou o passeio. Pode sair com ${nomePet()}: os alertas de saída estão pausados até ${ate}.` };
+  if (semSinal(e)) return { etiqueta: 'Em casa', texto: `A coleira está sem sinal e não sabe do passeio. Se ${nomePet()} sair assim, o alerta dispara.` };
+  if (Date.now() - passeio.em.getTime() < 90e3) return { etiqueta: 'Confirmando passeio', texto: `Esperando a coleira confirmar o passeio (até 30 s). Espere antes de sair com ${nomePet()}.` };
+  return { etiqueta: 'Em casa', texto: 'A coleira ainda não confirmou o passeio. Confira se ela está no Wi-Fi. Enquanto isso, os alertas de saída continuam valendo.' };
+}
+
+// A coleira encerra o passeio quando o pet volta. O site percebe e apaga o pedido.
+function cuidarFimPasseio(e, fora) {
+  if (!passeioAtivo()) return;
+  if (e.emPasseio) { try { localStorage.setItem(chaveConfirmou(), '1'); } catch { /* ok */ } return; }
+  let confirmou = false;
+  try { confirmou = localStorage.getItem(chaveConfirmou()) === '1'; } catch { /* ok */ }
+  if (confirmou && !fora && !semSinal(e)) {
+    try { localStorage.removeItem(chaveConfirmou()); } catch { /* ok */ }
+    encerrarPasseio().then(() => mostrarAviso(`${nomePet()} voltou do passeio. Os alertas de saída estão valendo de novo.`, null, null, 6000))
+      .catch(console.error);
+  }
+}
+
+function renderBotaoPasseio(fora) {
+  const b = $('btnPasseioModo');
+  b.hidden = !!perfil.perdido;
+  const ativo = passeioAtivo();
+  b.classList.toggle('ativo', ativo);
+  b.querySelector('span').textContent = ativo ? `Encerrar passeio (até ${fmtHoraCurta(passeio.ate)})` : 'Sair para passear';
+  b.dataset.fora = fora ? '1' : '';
+}
+$('btnPasseioModo').addEventListener('click', async () => {
+  const b = $('btnPasseioModo');
+  if (passeioAtivo()) {
+    if (b.dataset.fora && !confirm(`${nomePet()} ainda está fora da área segura. Ao encerrar o passeio, o alerta de saída volta a valer. Encerrar?`)) return;
+    try { await encerrarPasseio(); mostrarAviso('Passeio encerrado. Os alertas de saída estão valendo de novo.', null, null, 5000); }
+    catch (err) { console.error(err); mostrarAviso('Não foi possível encerrar o passeio: ' + err.message, null, null, 6000); }
+    return;
+  }
+  abrirPasseio({ nomePet: nomePet(), aoComecar: comecarPasseio });
+});
+if (!db) definirPasseio(lerPasseioLocal());
+
 function marcarSimDemo() {
   $('btnSimDemo').classList.toggle('ativo', sim.demo);
   $('btnSimDemo').querySelector('span').textContent = sim.demo ? 'Desligar a pulseira simulada' : 'Simular pulseira em modo demonstração';
@@ -1385,6 +1505,7 @@ async function definirPerdido(valor, enc = null) {
     await gravarPerfil(campos);
   }
   aplicarPerfil();
+  if (valor && passeio) await encerrarPasseio().catch(console.error);   // perdido cancela o passeio
   const pos = enc?.lat ? enc : ultimoEstado?.lat ? ultimoEstado : null;
   await registrarAlerta(valor ? 'modo_perdido' : 'pet_encontrado',
     valor ? `Modo pet perdido ativado para ${nomePet()}`
@@ -2187,6 +2308,11 @@ async function conectarFirebase() {
     definirConexao('Erro no Firebase', 'erro');
     $('status').textContent = 'Erro ao ler o Firebase: ' + err.message;
   });
+
+  fs.onSnapshot(fs.doc(db, 'pets', PET_ID, 'config', 'passeio'), (snap) => {
+    const d = snap.exists() ? snap.data() : null;
+    definirPasseio(d ? { ate: paraData(d.ate), em: paraData(d.em) || new Date() } : null);
+  }, (err) => console.error('passeio', err));
 
   fs.onSnapshot(fs.doc(db, 'pets', PET_ID, 'config', 'area'), (snap) => {
     areaSalva = snap.exists();

@@ -75,10 +75,11 @@ Limite conhecido do protótipo: quem tiver o código impresso pode tentar parear
 | Perfil do QR (nome, foto, recado, telefone, perdido) | `perfis/{pet}` | qualquer pessoa, só pelo id (não dá para listar) | tutor; a coleira só muda `perdido` |
 | Rede do bairro | `vizinhos`, `bairro`, `denuncias` | ver "Rede de alerta do bairro" | |
 | Selos de boa ação | `reconhecimentos` | qualquer pessoa logada (sem local nem contato) | só o dono do pet, por uma ajuda real |
+| Modo passeio | `pets/{pet}/config/passeio` | tutor e coleira | só o tutor (`ate`, no máximo 4 h, e `em`) |
 | Comando do modo demonstração | `pets/{pet}/config/demo` | tutor e coleira | só o tutor (`acao` + horário do servidor) |
 | Pareamento da coleira | `pareamento/{codigo}` | quem sabe o código (não dá para listar) | a coleira grava o UID dela; o dono do pet reivindica uma vez |
 
-A posição da coleira em casa revela o endereço, por isso ela nunca é pública. As regras foram testadas no emulador do Firebase com 170 casos (estranho, quem achou o pet, vizinho, coleira antiga, campos extras, área desenhada, fraude nos selos, pareamento nas duas ordens e tentativas de roubar um código, comandos do modo demonstração), e o site foi testado de ponta a ponta contra os emuladores.
+A posição da coleira em casa revela o endereço, por isso ela nunca é pública. As regras foram testadas no emulador do Firebase com 186 casos (estranho, quem achou o pet, vizinho, coleira antiga, campos extras, área desenhada, fraude nos selos, pareamento nas duas ordens e tentativas de roubar um código, comandos do modo demonstração, modo passeio), e o site foi testado de ponta a ponta contra os emuladores.
 
 **Testar com os emuladores (opcional):** `npx firebase emulators:start --only firestore,auth` (Firestore na porta 8089, Auth na 9099) e abra o site em `localhost` com `?emulador` no endereço.
 
@@ -101,6 +102,28 @@ No modo simulação, abra o painel e a `perdido.html` em duas abas do mesmo nave
 Coleções: `perfis/{pet}` (perfil público e o campo `perdido`), `encontros/{id}` (pet, lat, lng, precisao, achador {nome, telefone}, mensagem, estadoPet, ondeFica, foto, status aberto/a_caminho/resolvido, respostas [{de, texto, em}]) e avisos do tipo `avistamento` em `alertas`. Atualize as regras com o novo `site/firestore.rules`.
 
 **Privacidade:** a página do QR é pública e mostra o telefone cadastrado. Coloque só o número que você aceita divulgar. Nome e telefone de quem encontrou ficam visíveis apenas para o tutor.
+
+## Modo passeio
+
+Para sair com o pet sem disparar o alerta de saída. No Início, toque em **Sair para passear** e escolha o tempo máximo (30 min, 1, 2 ou 3 horas).
+
+1. **Ligue ainda em casa.** Longe do Wi-Fi a coleira não fica sabendo do passeio. Ela confere a cada 30 s, e o app só mostra **Pode sair** depois que ela confirmar.
+2. **Durante o passeio:**
+   - a saída fica registrada no histórico ("saiu para passear");
+   - não há alarme, notificação, Telegram nem WhatsApp;
+   - o LED dá uma piscada calma a cada 3 s, em vez do pisca rápido de "estou fora".
+3. **O passeio acaba sozinho:**
+   - quando o pet volta para a área segura;
+   - quando o tempo acaba;
+   - quando o modo perdido é ligado.
+
+   Se o tempo acabar com o pet ainda fora, vira uma saída normal: alerta, LED de "estou fora" e banner no app. Um passeio esquecido nunca esconde uma fuga.
+
+Segurança:
+- O passeio fica em `pets/{pet}/config/passeio`, que só o tutor lê e grava e a coleira só lê.
+- Ele nunca aparece na página do QR, então ninguém de fora fica sabendo que a casa está vazia.
+- As regras do Firestore só aceitam até 4 horas.
+- A coleira só considera o passeio com o relógio sincronizado. Sem hora certa, os alertas continuam normais.
 
 ## App no celular (PWA)
 
@@ -263,7 +286,7 @@ Para ajustar, defina no `config.h` (são opcionais): `MARGEM_AREA_M`, `CONFIRMA_
 
 Formato salvo em `pets/{pet}/config/area`: `{ forma: 'circulo' | 'poligono', lat, lng, raio, pontos: [{ lat, lng }, ...] }`. No contorno, `lat`/`lng` é a casa e `raio` é o círculo que cobre o contorno (usado como reserva por firmwares antigos). As regras do Firestore aceitam de 3 a 16 cantos: acima de ~18 a regra estoura o limite de 1000 operações por verificação. **Publique o `site/firestore.rules` atualizado no console do Firebase**, senão o contorno não salva.
 
-LED: pisca rápido quando o pet está fora da área (para quem encontrar o pet), dá uma piscada curta a cada 2 s enquanto procura satélites e a cada 5 s quando está tudo bem.
+LED: pisca rápido quando o pet está fora da área (para quem encontrar o pet), uma piscada calma a cada 3 s quando ele está fora em passeio, uma piscada curta a cada 2 s enquanto procura satélites e a cada 5 s quando está tudo bem.
 
 WhatsApp (CallMeBot): salve o número do CallMeBot nos contatos (o número atual está em callmebot.com) e mande "I allow callmebot to send me messages". A resposta traz a apikey.
 

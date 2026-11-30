@@ -935,6 +935,7 @@ body[data-estado='dentro'] { --estado-cor: var(--grama); --estado-esc: var(--gra
 body[data-estado='fora'] { --estado-cor: var(--vermelho); --estado-esc: #8f2219; }
 body[data-estado='sem-sinal'] { --estado-cor: var(--ambar); --estado-esc: #7d4b00; }
 body[data-estado='encontrado'] { --estado-cor: var(--azul); --estado-esc: #174a80; }
+body[data-estado='passeio'] { --estado-cor: var(--azul); --estado-esc: #174a80; }
 html[data-topo='colorido'] body:not([data-perdido='true']) .estado {
   background: linear-gradient(120deg, var(--estado-cor), var(--estado-esc)); border-color: transparent; color: #fff;
   box-shadow: 0 18px 36px -22px var(--estado-esc);
@@ -1160,3 +1161,12 @@ html[data-topo='colorido'] body:not([data-perdido='true']) .plaquinha .onda { bo
   background: var(--ambar); color: #fff; font-size: 0.82rem; font-weight: 600; padding: 4px 10px; border-radius: 999px;
 }
 #btnSimDemo.ativo { background: var(--ambar); border-color: var(--ambar); color: #fff; }
+
+/* ---------------------------------------------------------------- modo passeio */
+body[data-estado='passeio'] .estado { background: #e3effb; border-color: #bcd5ee; }
+body[data-estado='passeio'] .etiqueta { background: var(--azul); color: #fff; }
+body[data-estado='passeio'] .plaquinha { background: var(--azul); }
+body[data-estado='passeio'] .plaquinha::before { border-color: var(--azul); }
+body[data-estado='passeio'] .regua b { background: var(--azul); }
+body[data-estado='passeio'] .lateral-pet small { background: #e3effb; color: var(--azul); }
+#btnPasseioModo.ativo { background: var(--azul); border-color: var(--azul); color: #fff; }
