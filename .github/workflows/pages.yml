@@ -1,5 +1,10 @@
 # Publica a pasta site/ no GitHub Pages a cada push na branch main.
 # Uma vez so: Settings > Pages > Build and deployment > Source: "GitHub Actions".
+#
+# Dois jobs, como no modelo oficial do GitHub: o primeiro empacota o site e envia o
+# artefato "github-pages"; o segundo so comeca depois que o envio terminou de vez.
+# Num job unico, o deploy as vezes procurava o artefato antes de ele ficar visivel
+# ("Found 0 artifact(s)").
 name: Publicar site no GitHub Pages
 
 on:
@@ -13,21 +18,27 @@ permissions:
   pages: write
   id-token: write
 
+# um deploy de cada vez, sem cancelar o que ja esta publicando (recomendacao do GitHub)
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  empacotar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
   publicar:
+    needs: empacotar
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
       - id: deploy
         uses: actions/deploy-pages@v4
