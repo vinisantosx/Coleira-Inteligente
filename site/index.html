@@ -15,7 +15,7 @@
     <link rel="icon" href="icones/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="icones/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href="icones/apple-touch-icon.png" />
-    <link rel="stylesheet" href="style.css?v=2026-11-29a" />
+    <link rel="stylesheet" href="style.css?v=2026-11-30a" />
     <script>
       // aparência escolhida pelo tutor (Configurações > Aparência), aplicada antes da página aparecer
       (function () {
@@ -181,6 +181,22 @@
               </div>
             </section>
 
+            <section class="bloco demo-cartao" id="cartaoDemo" aria-labelledby="tituloDemo" hidden>
+              <div class="demo-topo">
+                <h2 id="tituloDemo"><svg class="h-icone" aria-hidden="true"><use href="#i-ferramenta"/></svg>Modo demonstração</h2>
+                <p class="dica" id="demoExplica">A posição da pulseira é simulada a partir da área segura. Batimentos, LED, alertas e envio são reais.</p>
+              </div>
+              <p class="demo-fase" id="demoFase" role="status">-</p>
+              <div class="demo-botoes">
+                <button type="button" class="botao" data-demo="sair"><svg aria-hidden="true"><use href="#i-corre"/></svg>Sair da área</button>
+                <button type="button" class="botao" data-demo="voltar"><svg aria-hidden="true"><use href="#i-casa"/></svg>Voltar para casa</button>
+                <button type="button" class="botao" data-demo="passeio"><svg aria-hidden="true"><use href="#i-mapa"/></svg>Passeio pelo quarteirão</button>
+                <button type="button" class="botao secundario" data-demo="casa"><svg aria-hidden="true"><use href="#i-desfazer"/></svg>Recomeçar em casa</button>
+                <button type="button" class="botao secundario" data-demo="gps"><svg aria-hidden="true"><use href="#i-mapa"/></svg>Usar o GPS de verdade</button>
+              </div>
+              <p class="qr-status" id="demoAviso" aria-live="polite"></p>
+            </section>
+
             <section class="bloco encontros-cartao destaque-azul" id="encontrosInicio" hidden>
               <h2><svg class="h-icone" aria-hidden="true"><use href="#i-olho"/></svg>Alguém encontrou seu pet</h2>
               <div class="lista-encontros" id="listaEncontrosInicio"></div>
@@ -249,6 +265,7 @@
             <section class="bloco mapa-cartao">
               <div class="mapa-envolve">
                 <div id="map"></div>
+                <div class="selo-demo" id="seloDemoMapa" hidden>Posição simulada (demonstração)</div>
                 <div class="dica-mapa" id="dicaMapa" hidden>Clique no mapa ou arraste o marcador da casa até o lugar certo.</div>
               </div>
               <div class="area">
@@ -423,7 +440,7 @@
               <button type="button" class="botao primario" id="btnInstalar2" hidden><svg aria-hidden="true"><use href="#i-celular"/></svg>Instalar app</button>
             </section>
 
-            <section class="bloco" id="cartaoColeira">
+            <section class="bloco" id="blocoColeira">
               <h2><svg class="h-icone" aria-hidden="true"><use href="#i-cadeado"/></svg>Coleira e pets</h2>
               <div class="coleira-linha">
                 <p id="textoColeira" role="status">Carregando...</p>
@@ -581,6 +598,7 @@
                 <button type="button" data-sim="coracao" class="botao"><svg aria-hidden="true"><use href="#i-coracao"/></svg>Simular batimento alto</button>
                 <button type="button" data-sim="historico" class="botao"><svg aria-hidden="true"><use href="#i-relogio"/></svg>Gerar 14 dias de histórico</button>
                 <button type="button" data-sim="vizinhos" class="botao"><svg aria-hidden="true"><use href="#i-vizinhos"/></svg>Simular vizinhos na busca</button>
+                <button type="button" data-sim="demo" id="btnSimDemo" class="botao"><svg aria-hidden="true"><use href="#i-ferramenta"/></svg><span>Simular pulseira em modo demonstração</span></button>
                 <button type="button" data-sim="selos" class="botao"><svg aria-hidden="true"><use href="#i-selo-guardiao"/></svg>Simular selos recebidos</button>
               </div>
             </section>
@@ -622,6 +640,6 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" crossorigin="anonymous"></script>
-    <script type="module" src="script.js?v=2026-11-29a"></script>
+    <script type="module" src="script.js?v=2026-11-30a"></script>
   </body>
 </html>

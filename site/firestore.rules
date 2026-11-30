@@ -154,6 +154,11 @@ service cloud.firestore {
         && pontoOk(l, 10) && pontoOk(l, 11) && pontoOk(l, 12) && pontoOk(l, 13) && pontoOk(l, 14)
         && pontoOk(l, 15);
     }
+    function demoValido(d) {
+      return d.keys().hasOnly(['acao', 'em'])
+        && d.acao in ['casa', 'sair', 'voltar', 'passeio', 'gps']
+        && d.em == request.time;
+    }
     function areaValida(d) {
       return d.keys().hasOnly(['lat', 'lng', 'raio', 'forma', 'pontos', 'atualizadoEm'])
         && coordOk(d.get('lat', null), d.get('lng', null))
@@ -168,7 +173,11 @@ service cloud.firestore {
 
       match /config/{doc} {
         allow read: if ehDonoOuColeira(pet);
-        allow write: if ehDonoOuColeira(pet) && (doc != 'area' || areaValida(request.resource.data));
+        allow write: if ehDonoOuColeira(pet) && doc != 'demo' && (doc != 'area' || areaValida(request.resource.data));
+        // modo demonstracao (exposicao): so o tutor manda o comando; a pulseira so le.
+        // A pulseira so obedece se foi gravada com MODO_DEMO (uma coleira normal ignora).
+        allow create, update: if doc == 'demo' && ehDono(pet) && demoValido(request.resource.data);
+        allow delete: if doc == 'demo' && ehDono(pet);
       }
       match /saude/{dia}  { allow read, write: if ehDonoOuColeira(pet); }
 

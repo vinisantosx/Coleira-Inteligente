@@ -1144,3 +1144,19 @@ html[data-topo='colorido'] body:not([data-perdido='true']) .plaquinha .onda { bo
 .codigo-inline { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.06em; background: var(--bolinha-claro); padding: 1px 6px; border-radius: 6px; }
 .qr-status.espera::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--bolinha); animation: piscar-espera 1.2s ease-in-out infinite; vertical-align: 1px; }
 @keyframes piscar-espera { 50% { opacity: 0.25; } }
+
+/* ---------------------------------------------------------------- modo demonstração (exposição) */
+.demo-cartao { border-left: 4px solid var(--ambar); }
+.demo-topo h2 { margin-bottom: 4px; }
+.demo-topo .dica { margin: 0 0 10px; }
+.demo-fase { margin: 0 0 12px; padding: 8px 12px; border-radius: var(--raio-botao); background: var(--ambar-claro); color: var(--tinta); font-weight: 600; }
+.demo-fase[data-fase='saindo'], .demo-fase[data-fase='fora'] { background: #fde3e1; color: var(--vermelho); }
+.demo-fase[data-fase='voltando'], .demo-fase[data-fase='passeio'] { background: #e3effb; color: var(--azul); }
+.demo-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-botoes .botao.secundario { background: transparent; }
+.demo-cartao .qr-status:empty { display: none; }
+.selo-demo {
+  position: absolute; right: 10px; bottom: 26px; z-index: 500; pointer-events: none;
+  background: var(--ambar); color: #fff; font-size: 0.82rem; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+}
+#btnSimDemo.ativo { background: var(--ambar); border-color: var(--ambar); color: #fff; }

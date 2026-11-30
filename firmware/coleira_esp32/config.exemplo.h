@@ -64,3 +64,17 @@
 #define MINUTOS_PARA_REPOUSO          3    // parado ha 3 min = repouso
 #define MIN_MINUTOS_REPOUSO_DIA      30    // dia so entra no aprendizado com 30+ min de repouso medido
 #define DIAS_PARA_APRENDER            3    // dias de repouso medidos antes de comparar (o mesmo do site)
+
+// --- Modo demonstracao (exposicao) ---
+// Para apresentar a pulseira ligada no USB do notebook, dentro de um salao (sem sinal de GPS).
+// So a POSICAO e simulada, a partir da area segura salva no site; batimentos, LED, alertas,
+// Telegram e envio ao Firebase sao reais. Comandos: Monitor Serial ("demo sair", "demo voltar",
+// "demo passeio", "demo casa", "demo gps"), botao BOOT (toque = sair/voltar, segurar 2 s = passeio)
+// ou o cartao "Modo demonstracao" no app. NUNCA deixe ligado numa coleira de uso real.
+// #define MODO_DEMO
+// #define DEMO_VELOCIDADE_MS   2.5   // passo do pet simulado (m/s)
+// #define DEMO_FORA_M         60.0   // ate onde ele vai alem do limite
+// #define PINO_BOTAO_DEMO        0   // botao BOOT; -1 desliga
+// #define DEMO_COM_BATERIA            // com bateria de verdade (sem isto, o modo demo assume USB)
+// Sem bateria fora do modo demo (bancada, USB): mostra "USB" no app em vez da porcentagem
+// #define ALIMENTACAO_USB

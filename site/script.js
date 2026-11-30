@@ -10,6 +10,7 @@ import {
   iniciarEncontros, ouvirEncontros, criarEncontro, atualizarEncontro, responder, linkRota, ESTADO_PET, ONDE_FICA, STATUS
 } from './encontros.js';
 import { montarComunidade } from './comunidade-ui.js';
+import { FASES_DEMO, planoDemo, passosDemo, casaDemo } from './demo.js';
 import { contar, moverSuave, destacar } from './movimento.js';
 import { registrarServiceWorker, acompanharInstalacao, instalar, corDaBarra } from './pwa.js';
 import { lerLayout, aplicarLayout, salvarLayout, LAYOUT_PADRAO, lerTutor, salvarTutor, enviarTrocaSenha, lerFicha, salvarFicha, idade } from './ajustes.js';
@@ -231,18 +232,22 @@ function renderEstado(e, novo = true) {
   // Sem esse dado, o site calcula pela área salva.
   const foraCalc = temPosicao && limiteArea(area, e.lat, e.lng) > 0;
   const fora = (typeof e.dentroArea === 'boolean' ? !e.dentroArea : foraCalc) && (temPosicao || !!saida);
+  // Modo demonstração: a pulseira está no estande, no Wi-Fi, então a posição (simulada)
+  // continua chegando fora da área. Uma coleira normal fora de casa fica sem internet.
+  const aoVivo = !!e.demo && temPosicao;
+  renderDemo(e);
 
   // Sem conectividade móvel: fora da área não há posição ao vivo.
   // Guardamos só o ponto em que ele saiu e mostramos esse "último ponto registrado".
   if (fora) {
     if (!saida) saida = { lat: e.lat, lng: e.lng, dist, em: e.atualizadoEm || new Date() };
-    dist = saida.dist;
+    if (!aoVivo) dist = saida.dist;
   } else {
     saida = null;
     reconhecido.fora = false;
   }
   if (e.coleiraNoPet) reconhecido.coleira = false;
-  const ponto = saida || (temPosicao ? { lat: e.lat, lng: e.lng } : null);
+  const ponto = aoVivo ? { lat: e.lat, lng: e.lng } : saida || (temPosicao ? { lat: e.lat, lng: e.lng } : null);
 
   // distância + régua (meio da régua = limite da área)
   contar($('distancia'), dist != null ? dist : 'sem GPS', { sufixo: ' m' });
@@ -272,9 +277,9 @@ function renderEstado(e, novo = true) {
   $('cartaoColeira').classList.toggle('removida', !e.coleiraNoPet);
   usar($('iconeColeira'), e.coleiraNoPet ? 'i-check' : 'i-x');
 
-  // bateria em forma de osso
-  const bat = Math.max(0, Math.min(100, e.bateria ?? 0));
-  contar($('bateria'), e.bateria != null ? bat : '-', { sufixo: '%' });
+  // bateria em forma de osso (sem bateria, ligada no USB: osso cheio e "USB")
+  const bat = e.usb ? 100 : Math.max(0, Math.min(100, e.bateria ?? 0));
+  contar($('bateria'), e.usb ? 'USB' : e.bateria != null ? bat : '-', { sufixo: '%' });
   $('bateria').className = bat <= 15 ? 'ruim' : '';
   $('ossoPreench').setAttribute('width', (120 * bat) / 100);
   $('ossoPreench').style.fill = bat <= 15 ? 'var(--vermelho)' : bat <= 35 ? 'var(--ambar)' : 'var(--menta)';
@@ -294,9 +299,9 @@ function renderEstado(e, novo = true) {
     marcadorPet.setIcon(iconePet(fora));
     moverSuave(marcadorPet, [ponto.lat, ponto.lng]);
     marcadorPet.bindPopup(fora
-      ? `<b>${nomePet()}</b> saiu da área segura às ${fmtHora(saida.em)}.<br>Último ponto registrado pela coleira.`
-      : `<b>${nomePet()}</b> está dentro da área segura`);
-    if (novo && !fora) adicionarPegada(e.lat, e.lng);
+      ? `<b>${nomePet()}</b> saiu da área segura às ${fmtHora(saida.em)}.<br>${aoVivo ? 'Posição simulada ao vivo (demonstração).' : 'Último ponto registrado pela coleira.'}`
+      : `<b>${nomePet()}</b> está dentro da área segura${e.demo ? ' (posição simulada)' : ''}`);
+    if (novo && (!fora || aoVivo)) adicionarPegada(e.lat, e.lng);
   }
   atualizarMini(ponto, fora);
 
@@ -359,7 +364,9 @@ function atualizarStatus(e, fora, dist) {
       + `. ${enc.status === 'a_caminho' ? 'Você avisou que está a caminho.' : 'O ponto exato está no mapa.'}`;
   } else if (fora) {
     estado = 'fora'; etiqueta = 'Fora da área';
-    texto = `Saiu às ${fmtHora(saida?.em)}, a ${dist} m de casa. Longe do Wi-Fi a coleira não envia a posição; o mapa mostra o último ponto.`;
+    texto = e.demo
+      ? `Saiu às ${fmtHora(saida?.em)} e está a ${dist} m de casa. Demonstração: a posição simulada segue ao vivo no mapa.`
+      : `Saiu às ${fmtHora(saida?.em)}, a ${dist} m de casa. Longe do Wi-Fi a coleira não envia a posição; o mapa mostra o último ponto.`;
   } else if (semSinal(e)) {
     estado = 'sem-sinal'; etiqueta = 'Fora do Wi-Fi';
     texto = `Sem sincronizar desde ${fmtHora(e.atualizadoEm)}. A coleira guarda os dados e envia quando voltar ao Wi-Fi.`;
@@ -884,7 +891,8 @@ $('btnSalvarArea').addEventListener('click', async () => {
 // ============================================================ simulador
 // Faz o papel da coleira: sem Firebase atualiza só a página;
 // com Firebase grava em pets/{PET_ID} e alertas, como o firmware.
-const sim = { lat: area.lat + 0.00005, lng: area.lng - 0.00015, coleiraNoPet: true, bateria: 86, dentro: true, rota: null };
+const sim = { lat: area.lat + 0.00005, lng: area.lng - 0.00015, coleiraNoPet: true, bateria: 86, dentro: true, rota: null,
+  demo: false, demoFase: 'casa', demoFim: 'casa' };   // demo: finge a pulseira da exposição (posição ao vivo, USB)
 let ultimoEnvioSim = 0;
 
 function rotaFuga() {
@@ -900,7 +908,7 @@ function rotaFuga() {
 async function passoSimulador(forcar = false) {
   if (sim.rota) {
     [sim.lat, sim.lng] = sim.rota.shift();
-    if (!sim.rota.length) { sim.rota = null; marcarPasseio(false); }
+    if (!sim.rota.length) { sim.rota = null; marcarPasseio(false); if (sim.demo) sim.demoFase = sim.demoFim; }
   }
   const dist = map.distance([area.lat, area.lng], [sim.lat, sim.lng]);
   const dentro = limiteArea(area, sim.lat, sim.lng) <= 0;
@@ -926,7 +934,8 @@ async function passoSimulador(forcar = false) {
     batimentos: bpm,
     coleiraNoPet: sim.coleiraNoPet, dentroArea: dentro, distancia: Math.round(dist),
     bateria: Math.round(sim.bateria), atualizadoEm: new Date(),
-    bpmRepouso, emRepouso: repouso, saudeAlerta: sim.coracao > 0 && bpmRepouso > 105 ? 'alto' : ''
+    bpmRepouso, emRepouso: repouso, saudeAlerta: sim.coracao > 0 && bpmRepouso > 105 ? 'alto' : '',
+    ...(sim.demo ? { demo: true, demoFase: sim.demoFase, usb: true, bateria: 100 } : {})
   };
   if (estado.saudeAlerta && !sim.avisouCoracao) {
     sim.avisouCoracao = true;
@@ -942,14 +951,14 @@ async function passoSimulador(forcar = false) {
   }
 
   // fora da área a coleira está longe do Wi-Fi de casa: só o registro da saída chega
-  if (!dentro) {
+  if (!dentro && !sim.demo) {
     if (sim.saidaEnviada) return;
     sim.saidaEnviada = true;
     forcar = true;
   } else sim.saidaEnviada = false;
 
   if (db) {
-    const intervalo = 10000;
+    const intervalo = sim.demo ? 3000 : 10000;
     if (forcar || Date.now() - ultimoEnvioSim > intervalo) {
       ultimoEnvioSim = Date.now();
       await fs.setDoc(fs.doc(db, 'pets', PET_ID), { ...estado, atualizadoEm: fs.serverTimestamp() });
@@ -998,6 +1007,57 @@ let timerSim = null;
 function ligarSimulador() {
   if (!timerSim) timerSim = setInterval(() => passoSimulador().catch(console.error), 1000);
 }
+function marcarSimDemo() {
+  $('btnSimDemo').classList.toggle('ativo', sim.demo);
+  $('btnSimDemo').querySelector('span').textContent = sim.demo ? 'Desligar a pulseira simulada' : 'Simular pulseira em modo demonstração';
+}
+
+// ============================================================ modo demonstração (exposição)
+// A pulseira gravada com MODO_DEMO avisa "demo: true" no estado. O cartão manda os comandos:
+// com o Firebase, grava pets/{pet}/config/demo e a pulseira lê em até 3 s;
+// com a pulseira simulada (Área de testes), o próprio simulador anda a mesma rota.
+let demoUltimaFase = '';
+function renderDemo(e) {
+  const ativo = !!e?.demo;
+  $('cartaoDemo').hidden = !ativo;
+  $('seloDemoMapa').hidden = !ativo;
+  document.body.classList.toggle('em-demo', ativo);
+  if (!ativo) return;
+  const fase = e.demoFase || 'casa';
+  $('demoFase').textContent = FASES_DEMO[fase] || '-';
+  $('demoFase').dataset.fase = fase;
+  $('cartaoDemo').querySelector('[data-demo="gps"]').hidden = sim.demo;   // a simulação não tem GPS
+  $('cartaoDemo').querySelectorAll('[data-demo]').forEach((b) => b.classList.toggle('ativo',
+    (b.dataset.demo === 'sair' && (fase === 'saindo' || fase === 'fora')) || (b.dataset.demo === 'voltar' && fase === 'voltando')
+    || (b.dataset.demo === 'passeio' && fase === 'passeio') || (b.dataset.demo === 'gps' && fase === 'gps')));
+  if (fase !== demoUltimaFase) { if (demoUltimaFase) $('demoAviso').textContent = ''; demoUltimaFase = fase; }
+}
+
+async function enviarDemo(acao) {
+  const aviso = $('demoAviso');
+  if (sim.demo) {
+    const plano = planoDemo(areaAtual(), acao);
+    if (!plano) return;
+    if (plano.salto) { [sim.lat, sim.lng] = plano.salto; sim.rota = null; }
+    else sim.rota = plano.pontos.length ? passosDemo([sim.lat, sim.lng], plano.pontos) : null;
+    sim.demoFase = plano.fase; sim.demoFim = plano.fim;
+    if (!sim.rota) sim.demoFase = plano.fim;
+    aviso.textContent = '';
+    ligarSimulador();
+    passoSimulador(true).catch(console.error);
+    return;
+  }
+  if (!db) { aviso.textContent = 'Sem o Firebase, use "Simular pulseira em modo demonstração" na Área de testes.'; aviso.className = 'qr-status erro'; return; }
+  aviso.textContent = 'Comando enviado. A pulseira responde em até 3 segundos.'; aviso.className = 'qr-status espera';
+  try {
+    await fs.setDoc(fs.doc(db, 'pets', PET_ID, 'config', 'demo'), { acao, em: fs.serverTimestamp() });
+  } catch (err) {
+    console.error(err);
+    aviso.textContent = 'Não foi possível enviar: ' + err.message; aviso.className = 'qr-status erro';
+  }
+}
+document.querySelectorAll('#cartaoDemo [data-demo]').forEach((b) => b.addEventListener('click', () => enviarDemo(b.dataset.demo)));
+
 function marcarPasseio(ligado) {
   $('btnPasseio').classList.toggle('ativo', ligado);
   $('btnPasseio').querySelector('span').textContent = ligado ? 'Parar fuga simulada' : 'Iniciar fuga simulada';
@@ -1006,11 +1066,20 @@ function marcarPasseio(ligado) {
 document.querySelectorAll('[data-sim]').forEach((b) => b.addEventListener('click', async () => {
   ligarSimulador();
   const acao = b.dataset.sim;
-  if (acao === 'dentro') { sim.rota = null; sim.lat = area.lat + 0.00005; sim.lng = area.lng - 0.00015; }
+  if (acao === 'dentro') { sim.rota = null; sim.lat = area.lat + 0.00005; sim.lng = area.lng - 0.00015; sim.demoFase = 'casa'; }
   if (acao === 'fora') {
     sim.rota = null;
     const d = (area.raio + 40) / 111320;
     sim.lat = area.lat - d * 0.6; sim.lng = area.lng - d * 0.9;
+    sim.demoFase = 'fora';
+  }
+  if (acao === 'demo') {
+    sim.demo = !sim.demo;
+    if (sim.demo) { [sim.lat, sim.lng] = casaDemo(areaAtual()); sim.rota = null; sim.demoFase = 'casa'; sim.coleiraNoPet = true; }
+    marcarSimDemo();
+    mostrarAviso(sim.demo ? 'Pulseira simulada em modo demonstração. Os comandos estão no Início.' : 'Modo demonstração simulado desligado.',
+      sim.demo ? 'Ir para o Início' : null, sim.demo ? () => irPara('inicio', true) : null, 6000);
+    if (!sim.demo && ultimoEstado) renderEstado({ ...ultimoEstado, demo: false, demoFase: '', usb: false }, false);
   }
   if (acao === 'coleira') {
     sim.coleiraNoPet = !sim.coleiraNoPet;

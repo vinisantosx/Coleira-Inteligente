@@ -271,6 +271,9 @@ void alertaTelegram(TipoEvento tipo, double lat, double lng) {
                  tipo == COLEIRA_COLOCADA ? "✅ " : tipo == BATERIA_BAIXA ? "🔋 " : "❤️ ";
   String m = icone + texto;
   if (lat != 0) m += "\n" + linkMapa(lat, lng);
+#ifdef MODO_DEMO
+  m += "\n🧪 Demonstração: posição simulada.";
+#endif
   if (tipo == SAIU_AREA) m += "\nÚltimo ponto registrado. Fora da área a coleira fica sem internet: o LED pisca e "
                             "quem encontrar pode avisar você pelo QR.";
   for (int i = 0; i < qtdIds; i++) bot.sendMessage(validSenderIds[i], m, "");

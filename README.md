@@ -21,7 +21,7 @@ ESP32 (coleira) ──Wi-Fi──> Firestore <──> Site do tutor (Leaflet)
 | Pasta | Conteúdo |
 |---|---|
 | `modelo3d/` | STLs para imprimir, `coleira.py` (modelo paramétrico) e `coleira_montada.glb` (montagem) |
-| `firmware/coleira_esp32/` | Código da ESP32 (`coleira_esp32.ino`, `provisionamento.h` (Wi-Fi pelo celular e pareamento), `telegram.h`, `certificados.h` e o modelo `config.exemplo.h`) |
+| `firmware/coleira_esp32/` | Código da ESP32 (`coleira_esp32.ino`, `provisionamento.h` (Wi-Fi pelo celular e pareamento), `demo.h` (modo demonstração), `telegram.h`, `certificados.h` e o modelo `config.exemplo.h`) |
 | `site/` | Painel do tutor (`index.html`, `script.js`), página do QR (`perdido.html`), rede do bairro para vizinhos (`bairro.html`), login (`conta.js`), dados (`perfil-dados.js`, `encontros.js`, `comunidade.js`, `comunidade-ui.js`) e `firestore.rules` |
 
 ## 1. Site: rodar já, sem coleira
@@ -75,9 +75,10 @@ Limite conhecido do protótipo: quem tiver o código impresso pode tentar parear
 | Perfil do QR (nome, foto, recado, telefone, perdido) | `perfis/{pet}` | qualquer pessoa, só pelo id (não dá para listar) | tutor; a coleira só muda `perdido` |
 | Rede do bairro | `vizinhos`, `bairro`, `denuncias` | ver "Rede de alerta do bairro" | |
 | Selos de boa ação | `reconhecimentos` | qualquer pessoa logada (sem local nem contato) | só o dono do pet, por uma ajuda real |
+| Comando do modo demonstração | `pets/{pet}/config/demo` | tutor e coleira | só o tutor (`acao` + horário do servidor) |
 | Pareamento da coleira | `pareamento/{codigo}` | quem sabe o código (não dá para listar) | a coleira grava o UID dela; o dono do pet reivindica uma vez |
 
-A posição da coleira em casa revela o endereço, por isso ela nunca é pública. As regras foram testadas no emulador do Firebase com 154 casos (estranho, quem achou o pet, vizinho, coleira antiga, campos extras, área desenhada, fraude nos selos, pareamento nas duas ordens e tentativas de roubar um código), e o site foi testado de ponta a ponta contra os emuladores.
+A posição da coleira em casa revela o endereço, por isso ela nunca é pública. As regras foram testadas no emulador do Firebase com 170 casos (estranho, quem achou o pet, vizinho, coleira antiga, campos extras, área desenhada, fraude nos selos, pareamento nas duas ordens e tentativas de roubar um código, comandos do modo demonstração), e o site foi testado de ponta a ponta contra os emuladores.
 
 **Testar com os emuladores (opcional):** `npx firebase emulators:start --only firestore,auth` (Firestore na porta 8089, Auth na 9099) e abra o site em `localhost` com `?emulador` no endereço.
 
@@ -265,6 +266,30 @@ Formato salvo em `pets/{pet}/config/area`: `{ forma: 'circulo' | 'poligono', lat
 LED: pisca rápido quando o pet está fora da área (para quem encontrar o pet), dá uma piscada curta a cada 2 s enquanto procura satélites e a cada 5 s quando está tudo bem.
 
 WhatsApp (CallMeBot): salve o número do CallMeBot nos contatos (o número atual está em callmebot.com) e mande "I allow callmebot to send me messages". A resposta traz a apikey.
+
+## Modo demonstração (exposição)
+
+Para apresentar a pulseira ligada no USB do notebook, dentro de um salão. Lá dentro o GPS não pega sinal e, mesmo que pegasse, a pulseira fica parada no estande. No modo demonstração **só a posição é simulada**: o firmware troca o GPS por uma rota calculada a partir da área segura salva no site. Todo o resto é o código de verdade: margem, confirmação de 5 leituras, círculo ou contorno, envio ao Firebase, alertas, Telegram, LED e modo perdido. O sensor de batimentos mede de verdade (o visitante põe o dedo).
+
+**Ligar:** no `config.h`, descomente `#define MODO_DEMO` e grave. O Monitor Serial mostra `[demo] MODO DEMONSTRACAO`. Sem bateria, o app mostra "USB" no lugar da porcentagem.
+
+| Comando | Monitor Serial | Botão BOOT | App (cartão no Início) | O que acontece |
+|---|---|---|---|---|
+| Sair | `demo sair` | toque curto | Sair da área | anda até 60 m além do limite; alerta em ~10 a 25 s |
+| Voltar | `demo voltar` | toque curto (de novo) | Voltar para casa | volta e o alerta se encerra |
+| Passeio | `demo passeio` | segurar 2 s | Passeio pelo quarteirão | sai, dá uma volta e volta (~2,5 min) |
+| Recomeçar | `demo casa` | | Recomeçar em casa | volta na hora para o ponto de partida |
+| GPS de verdade | `demo gps` | | Usar o GPS de verdade | perto de uma janela |
+
+Pelo app, o comando vai para `pets/{pet}/config/demo` e a pulseira lê a cada 3 s. Um comando antigo, gravado antes de a pulseira ligar, é ignorado. No modo demonstração a pulseira envia o estado a cada poucos segundos (gasta mais gravações, só durante o evento), não transforma "tirou o dedo do sensor" em alerta (muitos visitantes) e marca as mensagens com "(demonstração)". O app mostra o selo "Posição simulada" no mapa e segue a posição ao vivo mesmo fora da área, coisa que uma coleira normal não faz, porque longe de casa ela fica sem Wi-Fi.
+
+Sem `MODO_DEMO` nada disso é compilado: uma coleira de uso real nunca aceita posição falsa, nem pelo app.
+
+**Ensaiar sem o hardware:** *Área de testes > Simular pulseira em modo demonstração*. O cartão aparece no Início e anda a mesma rota.
+
+**Antes do evento:** configure o Firebase no `site/firebase-config.js`, publique o `firestore.rules` atualizado, desenhe a área em volta do local do evento e leve um roteador próprio ou use o celular como roteador. O Wi-Fi de eventos costuma ter página de login, e o ESP32 não passa por ela.
+
+**Roteiro de 3 minutos:** (1) app com a área desenhada em volta do evento; (2) o visitante põe o dedo no sensor e vê o batimento; (3) *Sair da área*: alerta no app e no Telegram, LED piscando rápido; (4) ativar o modo perdido e mostrar a página do QR no celular do visitante; (5) *Voltar para casa*: o alerta se encerra.
 
 ## 4. Impressão e montagem
 

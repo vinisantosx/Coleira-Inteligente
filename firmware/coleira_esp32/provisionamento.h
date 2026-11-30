@@ -195,6 +195,8 @@ void abrirPortal(unsigned long duracaoMs) {
   Serial.println("[config] rede de configuracao fechada; tentando o Wi-Fi salvo");
 }
 
+bool comandoDemo(const String &linha);   // demo.h
+
 // le comandos do Monitor Serial (nucleo 1)
 void lerComandoSerial() {
   static String linha;
@@ -204,6 +206,7 @@ void lerComandoSerial() {
     linha.trim();
     if (linha == "config") pedirPortal = true;
     else if (linha == "esquecer") esquecerTudo();
+    else if (linha.startsWith("demo")) comandoDemo(linha);
     else if (linha == "codigo") Serial.printf("[vitalar] codigo %s, rede %s\n", codigoPareamento.c_str(), nomeRede().c_str());
     linha = "";
   }

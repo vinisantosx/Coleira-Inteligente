@@ -24,6 +24,7 @@
       "normal" do pet (media movel de ~7 dias, guardada na memoria flash)
     - depois de 3 dias aprendendo, avisa quando o batimento em repouso foge do normal dele
     alertas/{auto}       <- historico de eventos (escrito pela coleira)
+    config/demo          <- comandos do modo demonstracao (so com #define MODO_DEMO, ver demo.h)
 */
 #include <WiFi.h>
 #include <HTTPClient.h>
@@ -39,6 +40,33 @@
 #include "certificados.h"
 #include "provisionamento.h"
 void conferirPareamento();   // definida mais abaixo
+
+// --- Modo demonstracao (exposicao): veja demo.h ---
+// Na exposicao a pulseira fica no USB do notebook e tudo responde em segundos.
+// Gasta mais gravacoes no Firebase, mas so durante as horas do evento.
+#ifdef MODO_DEMO
+  #if !defined(ALIMENTACAO_USB) && !defined(DEMO_COM_BATERIA)
+  #define ALIMENTACAO_USB
+  #endif
+  #ifndef ENVIO_MIN_MS
+  #define ENVIO_MIN_MS            3000UL
+  #endif
+  #ifndef ENVIO_MIN_FORA_MS
+  #define ENVIO_MIN_FORA_MS       3000UL
+  #endif
+  #ifndef MOVER_ENVIO_M
+  #define MOVER_ENVIO_M              8.0
+  #endif
+  #ifndef INTERVALO_AREA_MS
+  #define INTERVALO_AREA_MS      20000UL
+  #endif
+  #ifndef INTERVALO_PERDIDO_MS
+  #define INTERVALO_PERDIDO_MS    8000UL
+  #endif
+  #ifndef DEMO_AVISA_SENSOR
+  #define DEMO_AVISA_SENSOR          0   // tirar o dedo do sensor nao vira alerta (muitos visitantes)
+  #endif
+#endif
 
 // --- Ritmo de envio (economiza a cota do Firebase: ~400 a 500 gravacoes por dia por coleira) ---
 // O estado vai para o Firebase so quando algo muda, mais um "estou viva" a cada 5 min.
@@ -82,6 +110,8 @@ struct Estado {
   float  precisaoM = 0;        // precisao aproximada do GPS (HDOP x 5 m)
   float  velocidadeKmh = 0;
   unsigned long fixEm = 0;     // millis() da ultima posicao valida
+  uint8_t demoFase = 0;        // modo demonstracao: 0 = desligado (ver demo.h)
+  bool   usb = false;          // alimentada pelo USB, sem bateria (ALIMENTACAO_USB)
 };
 struct Dia {                   // acumulado do dia (vai para saude/{PET_ID}_{data})
   char   data[11] = "";        // "AAAA-MM-DD" na hora local; vazio ate o NTP sincronizar
@@ -162,6 +192,17 @@ void enviarEvento(TipoEvento tipo, double lat, double lng) {
 
 // ================================================= NUCLEO 1
 void lerBateria() {
+#ifdef ALIMENTACAO_USB
+  // sem bateria (USB do notebook): o pino fica solto e daria leituras aleatorias
+  static bool feito = false;
+  if (!feito) {
+    xSemaphoreTake(trava, portMAX_DELAY);
+    estado.bateriaPct = 100; estado.usb = true;
+    xSemaphoreGive(trava);
+    feito = true;
+  }
+  return;
+#endif
   static unsigned long ult = 0;
   if (millis() - ult < 5000) return;
   ult = millis();
@@ -194,7 +235,11 @@ void lerSensorCardiaco() {
       estado.coleiraNoPet = noPet;
       double la = estado.lat, ln = estado.lng;
       xSemaphoreGive(trava);
+#if !defined(MODO_DEMO) || DEMO_AVISA_SENSOR
       enviarEvento(noPet ? COLEIRA_COLOCADA : COLEIRA_REMOVIDA, la, ln);
+#else
+      (void)la; (void)ln;
+#endif
     }
   } else desde = 0;
 
@@ -358,31 +403,65 @@ bool leituraConfiavel() {
   return true;
 }
 
+// Uma leitura de posicao, venha do GPS ou do modo demonstracao.
+struct Leitura {
+  bool fix = false, boa = false;   // boa = confiavel para decidir dentro/fora
+  double lat = 0, lng = 0;
+  int sats = 0;
+  float precisao = 0, kmh = 0;
+};
+Leitura leituraDoGPS() {
+  Leitura l;
+  l.fix = gps.location.isValid() && gps.location.age() < 5000;
+  l.sats = gps.satellites.isValid() ? gps.satellites.value() : 0;
+  if (!l.fix) return l;
+  l.lat = gps.location.lat();
+  l.lng = gps.location.lng();
+  l.precisao = gps.hdop.isValid() ? gps.hdop.hdop() * 5.0f : 0;
+  l.kmh = gps.speed.isValid() ? gps.speed.kmph() : 0;
+  l.boa = leituraConfiavel();
+  return l;
+}
+
+#include "demo.h"
+
 void lerGPS() {
   while (SerialGPS.available()) gps.encode(SerialGPS.read());
+#ifdef MODO_DEMO
+  lerBotaoDemo();
+#endif
   static unsigned long ult = 0;
   static int seguidas = 0;              // leituras boas seguidas apontando para o outro estado
   static double latTroca = 0, lngTroca = 0;   // primeiro ponto da sequencia (onde cruzou o limite)
   if (millis() - ult < 1000) return;
   ult = millis();
 
-  bool fix = gps.location.isValid() && gps.location.age() < 5000;
   xSemaphoreTake(trava, portMAX_DELAY);
   Area a = area;
-  estado.gpsFix = fix;
-  estado.satelites = gps.satellites.isValid() ? gps.satellites.value() : 0;
-  if (!fix) { xSemaphoreGive(trava); return; }
+  xSemaphoreGive(trava);
+  Leitura l = leituraDoGPS();
+#ifdef MODO_DEMO
+  demoPasso(a, l);                      // troca pela posicao simulada (menos na fase "gps")
+#endif
+
+  xSemaphoreTake(trava, portMAX_DELAY);
+#ifdef MODO_DEMO
+  estado.demoFase = demoFase;
+#endif
+  estado.gpsFix = l.fix;
+  estado.satelites = l.sats;
+  if (!l.fix) { xSemaphoreGive(trava); return; }
 
   // A posicao sempre atualiza o mapa, mesmo com GPS fraco.
-  estado.lat = gps.location.lat();
-  estado.lng = gps.location.lng();
+  estado.lat = l.lat;
+  estado.lng = l.lng;
   estado.fixEm = millis();
-  estado.precisaoM = gps.hdop.isValid() ? gps.hdop.hdop() * 5.0f : 0;
-  estado.velocidadeKmh = gps.speed.isValid() ? gps.speed.kmph() : 0;
+  estado.precisaoM = l.precisao;
+  estado.velocidadeKmh = l.kmh;
   double limite = distanciaAoLimite(a, estado.lat, estado.lng, &estado.distancia);
 
   // 3) Leitura ruim nao decide nada: nao conta e nem zera a sequencia.
-  if (!leituraConfiavel()) { xSemaphoreGive(trava); return; }
+  if (!l.boa) { xSemaphoreGive(trava); return; }
 
   // 1) Margem: a faixa entre (limite - margem) e (limite + margem) nao muda o estado.
   //    Em areas pequenas a margem encolhe (no maximo 1/3 do raio) para "voltou" continuar possivel.
@@ -635,6 +714,11 @@ int publicarEstado(const Estado &e) {
   f["baseRepouso"]["integerValue"] = String((int)lround(b.media));
   f["baseDesvio"]["doubleValue"] = round(sqrtf(b.var) * 10) / 10.0;
   f["baseDias"]["integerValue"] = String(b.dias);
+  if (e.usb) f["usb"]["booleanValue"] = true;                 // sem bateria: o site mostra "USB"
+#ifdef MODO_DEMO
+  f["demo"]["booleanValue"] = true;                            // o site mostra "posicao simulada"
+  f["demoFase"]["stringValue"] = nomeFaseDemo(e.demoFase);
+#endif
   String iso = agoraISO();
   if (iso.length()) f["atualizadoEm"]["timestampValue"] = iso;
   String corpo; serializeJson(doc, corpo);
@@ -671,7 +755,11 @@ void tratarEvento(const Evento &ev) {
   JsonObject f = doc["fields"].to<JsonObject>();
   f["pet"]["stringValue"] = petId;
   f["tipo"]["stringValue"] = codigoEvento(ev.tipo);
+#ifdef MODO_DEMO
+  f["mensagem"]["stringValue"] = petNome + " " + textoEvento(ev.tipo) + " (demonstracao)";
+#else
   f["mensagem"]["stringValue"] = petNome + " " + textoEvento(ev.tipo);
+#endif
   f["lat"]["doubleValue"] = ev.lat;
   f["lng"]["doubleValue"] = ev.lng;
   String iso = agoraISO();
@@ -864,16 +952,43 @@ void conferirPareamento() {
   }
 }
 
+#ifdef MODO_DEMO
+// Comando do app (pets/{pet}/config/demo = {acao, em}). So vale o que chegar depois que a
+// pulseira ligou: o ultimo comando antigo e ignorado para nao repetir uma "saida" de ontem.
+void buscarPedidoDemo() {
+  static String ultimoEm;
+  static bool sincronizado = false;
+  static String petVisto;
+  if (petVisto != petId) { petVisto = petId; sincronizado = false; ultimoEm = ""; }
+  String resp;
+  int cod = requisicao("GET", urlFirestore("pets/" + petId + "/config/demo"), "", &resp);
+  if (cod == 404) { sincronizado = true; return; }
+  if (cod != 200) return;
+  JsonDocument doc;
+  if (deserializeJson(doc, resp)) return;
+  String acao = doc["fields"]["acao"]["stringValue"] | "";
+  String em = doc["fields"]["em"]["timestampValue"] | "";
+  if (!sincronizado) { sincronizado = true; ultimoEm = em; return; }
+  if (em == ultimoEm) return;
+  ultimoEm = em;
+  int8_t p = pedidoPorNome(acao);
+  if (p == PEDIDO_NADA) return;
+  demoPedido = p;
+  Serial.printf("[demo] pedido do app: %s\n", acao.c_str());
+}
+#endif
+
 // Decide se o estado vai para o Firebase agora. Mudancas importantes vao na hora;
 // movimento vai com intervalo minimo; sem nada novo, so o "estou viva".
 enum MotivoEnvio : uint8_t { NAO_ENVIA, ENVIO_PRIMEIRO, ENVIO_AREA, ENVIO_COLEIRA, ENVIO_PERDIDO, ENVIO_SAUDE,
-                             ENVIO_BATERIA, ENVIO_GPS, ENVIO_ANDOU, ENVIO_VIVA };
+                             ENVIO_BATERIA, ENVIO_GPS, ENVIO_ANDOU, ENVIO_VIVA, ENVIO_DEMO };
 MotivoEnvio motivoEnvio(const Estado &e, const Estado &ult, bool jaEnviou, unsigned long desde) {
   if (!jaEnviou) return ENVIO_PRIMEIRO;
   if (e.dentroArea != ult.dentroArea) return ENVIO_AREA;
   if (e.coleiraNoPet != ult.coleiraNoPet) return ENVIO_COLEIRA;
   if (e.perdido != ult.perdido) return ENVIO_PERDIDO;
   if (e.saudeAlerta != ult.saudeAlerta) return ENVIO_SAUDE;
+  if (e.demoFase != ult.demoFase) return ENVIO_DEMO;     // so muda no modo demonstracao
   bool agitado = !e.dentroArea || e.perdido;
   unsigned long minimo = agitado ? ENVIO_MIN_FORA_MS : ENVIO_MIN_MS;
   if (desde >= minimo) {
@@ -887,6 +1002,9 @@ MotivoEnvio motivoEnvio(const Estado &e, const Estado &ult, bool jaEnviou, unsig
 
 void tarefaRede(void *) {
   unsigned long ultEnvio = 0, ultArea = 0, ultPerdido = 0;
+#ifdef MODO_DEMO
+  unsigned long ultDemo = 0;
+#endif
   bool primeira = true, jaEnviou = false;
   Estado enviado;                       // o que o Firebase tem agora (para comparar)
   String petAtual;
@@ -903,6 +1021,9 @@ void tarefaRede(void *) {
 
     if (primeira || millis() - ultArea > INTERVALO_AREA_MS) { buscarArea(); ultArea = millis(); }
     if (primeira || millis() - ultPerdido > INTERVALO_PERDIDO_MS) { buscarModoPerdido(); ultPerdido = millis(); }
+#ifdef MODO_DEMO
+    if (primeira || millis() - ultDemo > DEMO_CONSULTA_MS) { buscarPedidoDemo(); ultDemo = millis(); }
+#endif
 
     Evento ev;
     while (xQueueReceive(filaEventos, &ev, 0) == pdTRUE) tratarEvento(ev);
@@ -954,6 +1075,10 @@ void setup() {
     Serial.println("[max30102] NAO encontrado - confira SDA/SCL e alimentacao");
   }
 
+#ifdef MODO_DEMO
+  Serial.println("[demo] MODO DEMONSTRACAO: a posicao e simulada a partir da area do site.");
+  Serial.println("[demo] comandos: demo sair | demo voltar | demo passeio | demo casa | demo gps (ou o botao BOOT)");
+#endif
   // pisca 3x: ligou
   for (int i = 0; i < 3; i++) { digitalWrite(PINO_LED, 1); delay(120); digitalWrite(PINO_LED, 0); delay(120); }
 
@@ -972,6 +1097,10 @@ void loop() {
   static unsigned long ult = 0;
   if (millis() - ult > 2000 && sensorOk) {
     ult = millis();
+#ifdef MODO_DEMO
+    Serial.printf("[debug] IR %ld  bpm %d  demo %s\n", ultimoIR, bpmMedio, nomeFaseDemo(demoFase));
+#else
     Serial.printf("[debug] IR %ld  sats %d  fix %d\n", ultimoIR, (int)gps.satellites.value(), gps.location.isValid());
+#endif
   }
 }
