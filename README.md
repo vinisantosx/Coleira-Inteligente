@@ -328,6 +328,36 @@ Para mudar medidas (fita mais larga, outra bateria), edite os parâmetros no top
 - **Tamanho:** o módulo principal (80 × 44 × 27 mm, ~120 g) serve para cães médios e grandes. Para gatos e cães pequenos, use um ESP32-C3 SuperMini e uma bateria menor.
 - **Segurança:** login, regras por dono e certificados já estão no projeto. Ainda faltam, para uso aberto ao público: limite de envios por pessoa (App Check ou Cloud Functions, plano Blaze), moderação ativa das denúncias e notificação push com o site fechado (Cloud Messaging). Hoje o aviso de pet perdido perto chega enquanto o site está aberto.
 
+## Conta, privacidade e termos
+
+A tela de entrada (`site/conta.js`) aparece no painel e na rede do bairro, com três abas: **Entrar**, **Criar conta** e **Esqueci a senha**.
+
+- **Criar conta:** pede nome, e-mail, senha e senha repetida. A senha precisa ter pelo menos 8 caracteres, com letras e números, não pode ser muito usada nem conter o e-mail, e um medidor mostra a força dela. Também é preciso aceitar os Termos de uso e a Política de privacidade e declarar ter 18 anos ou mais. O Firebase envia um e-mail de confirmação.
+- **Aceite registrado:** fica em `contas/{uid}` (nome, versão dos termos, versão da privacidade e data do servidor). Só a própria pessoa lê e grava.
+- **Termos atualizados:** as versões ficam em `site/politicas.js`. Ao mudar `termos.html` ou `privacidade.html` de forma importante, troque a data lá. Na próxima entrada, todos precisam aceitar de novo antes de usar o app.
+- **Proteções:** 30 s de espera depois de 5 senhas erradas; "Esqueci a senha" dá a mesma resposta exista ou não a conta (ninguém descobre e-mails cadastrados); com "Manter conectado" desmarcado, a sessão vale só naquela aba.
+- **Configurações > Conta e privacidade:** mostra o e-mail (confirmado ou não), a versão dos termos aceita e os botões para reenviar a confirmação, trocar a senha e sair.
+- **Sem o Firebase configurado,** a mesma tela aparece em **modo de teste**: a conta fica só no navegador (a senha é guardada com resumo e sal, nunca em texto) e há o botão "Explorar sem conta". Para os testes automáticos, `?semlogin` pula a tela; isso não vale com o Firebase.
+- **Páginas `privacidade.html` e `termos.html`:** são um ponto de partida baseado na LGPD. **Antes de publicar para o público, preencha o e-mail de contato (marcado em amarelo) e revise o texto com um advogado.**
+
+## Segurança (checklist do MVP)
+
+Proteções que já estão no código:
+- **Regras do Firestore** negam tudo o que não está liberado, validam cada campo e usam o horário do servidor. Os testes cobrem estranhos, outros tutores e coleiras de outros pets.
+- **Fotos só embutidas** (`data:image/...;base64`): um link externo deixaria quem envia descobrir o IP de quem abre.
+- **Selos:** cada pessoa vê os próprios selos. Os dos outros, só quem está na rede do bairro.
+- **Política de segurança de conteúdo (CSP)** nas três páginas: só roda script do próprio site, do Leaflet e do Firebase. **Se mudar o script de aparência no topo do `index.html` ou do `bairro.html`, gere de novo o hash `sha256-...` da CSP**, senão a aparência para de carregar.
+- **Sem script de terceiros sem verificação:** o Leaflet tem verificação de integridade e o gerador de QR é servido daqui (`site/qrcode.js`).
+- **Id do pet com 8 caracteres sorteados,** difícil de adivinhar.
+- **Firmware:** confere o certificado do Google e do Telegram (nada de `setInsecure`) e só obedece aos IDs do Telegram autorizados.
+
+Configurações que só você pode fazer, fora do código:
+- [ ] Tirar o `config.h` do Git: `git rm --cached firmware/coleira_esp32/config.h`.
+- [ ] No Google Cloud, restringir a chave de API do site aos domínios do site e às APIs do Firebase. A coleira precisa de uma chave própria, sem restrição de domínio.
+- [ ] Em Authentication, deixar só os domínios usados, ligar a proteção contra enumeração de e-mails e exigir senha forte.
+- [ ] No GitHub, ligar o *secret scanning* com *push protection* e proteger a branch `main`.
+- [ ] Antes de abrir ao público: App Check, alerta de orçamento no Google Cloud e criptografia da memória do ESP32.
+
 ## Melhorias futuras para comercialização
 
 O que falta para o Vitalar sair do protótipo e ser vendido. Antes de investir nestes pontos, o [plano do piloto](PILOTO.md) testa com tutores reais se o produto resolve o problema e quanto eles pagariam.

@@ -4,7 +4,7 @@
 import { PET_ID } from './firebase-config.js';
 import {
   configurado, abrirFirestore, perfilLocal, adicionarAvistamentoLocal, PERFIL_PADRAO,
-  telefoneWhatsApp, telefoneBonito, CHAVE_PERFIL, reduzirFoto
+  telefoneWhatsApp, telefoneBonito, CHAVE_PERFIL, reduzirFoto, fotoSegura
 } from './perfil-dados.js';
 import { iniciarEncontros, criarEncontro, atualizarEncontro, responder, ouvirEncontro, marcarNoPerfil, STATUS } from './encontros.js';
 import { iniciarSelos, reconhecimentosDe, calcularSelos, seloPorId, aoMudarSelos } from './selos.js';
@@ -37,9 +37,10 @@ function mostrarPerfil(p) {
       ? 'O tutor está procurando por ele. Se você o encontrou, avise por esta página.'
       : 'Este pet usa uma coleira com localização. Se ele estiver sozinho, avise o tutor.';
 
-  if (perfil.foto) { $('foto').src = perfil.foto; $('foto').alt = `Foto de ${perfil.nome}`; }
-  $('foto').hidden = !perfil.foto;
-  $('fotoPadrao').style.display = perfil.foto ? 'none' : '';
+  const foto = fotoSegura(perfil.foto);
+  if (foto) { $('foto').src = foto; $('foto').alt = `Foto de ${perfil.nome}`; }
+  $('foto').hidden = !foto;
+  $('fotoPadrao').style.display = foto ? 'none' : '';
   // sem foto: o mascote da espécie (cão ou gato) ou a inicial do nome
   const ava = $('fotoPadrao').querySelector('[data-inicial]');
   const m = { cao: 'i-cao', gato: 'i-gato' }[perfil.especie || 'cao'];

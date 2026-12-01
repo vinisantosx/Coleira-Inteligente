@@ -4,7 +4,7 @@ import { listarMeusPets, acompanharPareamento, desparear, coleiraLocal, atualiza
 import { abrirCadastroPet, abrirParear, abrirWifi, renderPassos, abrirPasseio } from './cadastro.js';
 import {
   configurado, abrirFirestore, PERFIL_PADRAO, perfilLocal, salvarPerfilLocal, avistamentosLocais,
-  adicionarAvistamentoLocal, CHAVE_PERFIL, CHAVE_AVISTAMENTOS, telefoneWhatsApp, telefoneBonito, urlPaginaQR, reduzirFoto
+  adicionarAvistamentoLocal, CHAVE_PERFIL, CHAVE_AVISTAMENTOS, telefoneWhatsApp, telefoneBonito, urlPaginaQR, reduzirFoto, fotoSegura
 } from './perfil-dados.js';
 import {
   iniciarEncontros, ouvirEncontros, criarEncontro, atualizarEncontro, responder, linkRota, ESTADO_PET, ONDE_FICA, STATUS
@@ -14,7 +14,7 @@ import { FASES_DEMO, planoDemo, passosDemo, casaDemo } from './demo.js';
 import { contar, moverSuave, destacar } from './movimento.js';
 import { registrarServiceWorker, acompanharInstalacao, instalar, corDaBarra } from './pwa.js';
 import { lerLayout, aplicarLayout, salvarLayout, LAYOUT_PADRAO, lerTutor, salvarTutor, enviarTrocaSenha, lerFicha, salvarFicha, idade } from './ajustes.js';
-import { exigirLogin, sair, emailAtual } from './conta.js';
+import { exigirLogin, sair, emailAtual, dadosConta, reenviarVerificacao, pedirNovaSenha } from './conta.js';
 import { analisar, graficoRepouso, graficoAtividade, historicoExemplo, dataLocal, diasAtras } from './saude.js';
 import {
   MAX_CANTOS, ehPoligono, limiteArea, escalaArea, areaM2, completar, normalizarArea, paraFirestore, mesmaArea,
@@ -45,6 +45,7 @@ let pilhaDesfazer = [];                                   // versões anteriores
 let movendoCasa = false;
 let desenho = null;                                       // cantos marcados no "Desenhar ponto a ponto"
 let ultimoEstado = null;
+const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let passeio = null;              // modo passeio: { ate: Date, em: Date } (ver "modo passeio")
 let passeioAcabouEm = null;      // para explicar o alarme quando o tempo acabou com o pet fora
 let anterior = { fora: null, coleiraNoPet: null };
@@ -121,8 +122,8 @@ marcadorCasa.dragging.disable();
 
 const iconePet = (fora) => L.divIcon({
   className: '',
-  html: `<div class="mk-pet ${fora ? 'fora' : ''}">${perfil.foto && /^data:image\//.test(perfil.foto)
-    ? `<img src="${perfil.foto}" alt="">`
+  html: `<div class="mk-pet ${fora ? 'fora' : ''}">${fotoSegura(perfil.foto)
+    ? `<img src="${fotoSegura(perfil.foto)}" alt="">`
     : mascote() ? `<svg viewBox="0 0 120 120"><use href="#${mascote()}"/></svg>` : (nomePet() || '?').charAt(0).toUpperCase()}</div>`,
   iconSize: [40, 40], iconAnchor: [20, 20], popupAnchor: [0, -20]
 });
@@ -306,10 +307,10 @@ function renderEstado(e, novo = true) {
     marcadorPet.setIcon(iconePet(foraAlarme));
     moverSuave(marcadorPet, [ponto.lat, ponto.lng]);
     marcadorPet.bindPopup(emPasseioFora
-      ? `<b>${nomePet()}</b> saiu para passear às ${fmtHora(saida.em)}.<br>${aoVivo ? 'Posição simulada ao vivo (demonstração).' : 'Ponto em que ele saiu.'}`
+      ? `<b>${escHtml(nomePet())}</b> saiu para passear às ${fmtHora(saida.em)}.<br>${aoVivo ? 'Posição simulada ao vivo (demonstração).' : 'Ponto em que ele saiu.'}`
       : fora
-      ? `<b>${nomePet()}</b> saiu da área segura às ${fmtHora(saida.em)}.<br>${aoVivo ? 'Posição simulada ao vivo (demonstração).' : 'Último ponto registrado pela coleira.'}`
-      : `<b>${nomePet()}</b> está dentro da área segura${e.demo ? ' (posição simulada)' : ''}`);
+      ? `<b>${escHtml(nomePet())}</b> saiu da área segura às ${fmtHora(saida.em)}.<br>${aoVivo ? 'Posição simulada ao vivo (demonstração).' : 'Último ponto registrado pela coleira.'}`
+      : `<b>${escHtml(nomePet())}</b> está dentro da área segura${e.demo ? ' (posição simulada)' : ''}`);
     if (novo && (!fora || aoVivo)) adicionarPegada(e.lat, e.lng);
   }
   atualizarMini(ponto, foraAlarme);
@@ -1703,7 +1704,7 @@ function cartaoEncontro(enc, compacto) {
   c.append(topo);
 
   const corpo = el('div', 'encontro-corpo');
-  if (enc.foto) { const img = el('img', 'encontro-foto'); img.src = enc.foto; img.alt = `Foto enviada por quem encontrou ${nomePet()}`; corpo.append(img); }
+  if (fotoSegura(enc.foto)) { const img = el('img', 'encontro-foto'); img.src = fotoSegura(enc.foto); img.alt = `Foto enviada por quem encontrou ${nomePet()}`; corpo.append(img); }
   const info = el('div', 'encontro-info');
   const chips = el('div', 'encontro-chips');
   if (enc.estadoPet) chips.append(el('span', 'chip ' + (enc.estadoPet === 'machucado' ? 'alto' : ''), ESTADO_PET[enc.estadoPet] || enc.estadoPet));
@@ -1927,8 +1928,43 @@ function desenharEncontrosNoMapa() {
 function mostrarConta(email) {
   $('contaLateral').hidden = false;
   $('contaEmail').textContent = email;
+  renderConta();
 }
 $('btnSair').addEventListener('click', () => sair());
+$('btnSair2').addEventListener('click', () => sair());
+
+// Cartão "Conta e privacidade" (Configurações): quem está logado, e-mail confirmado, termos aceitos.
+async function renderConta() {
+  let d = null;
+  try { d = await dadosConta(); } catch (err) { console.error('conta', err); }
+  $('cartaoConta').hidden = !d;
+  if (!d) return;
+  $('contaNome').textContent = d.convidado ? 'Convidado (modo de teste, sem conta)' : (d.nome || '-') + (d.simulado ? ' (modo de teste)' : '');
+  $('contaEmail2').textContent = d.email || '-';
+  const v = $('contaVerificado');
+  v.hidden = !d.email || d.simulado;
+  v.textContent = d.emailVerified ? 'confirmado' : 'não confirmado';
+  v.className = 'etiqueta-mini ' + (d.emailVerified ? 'ok' : 'atencao');
+  $('contaTermos').textContent = d.termos
+    ? `versão de ${d.termos.split('-').reverse().join('/')}` + (d.aceitouEm ? `, aceita em ${d.aceitouEm.toLocaleDateString('pt-BR')}` : '')
+    : '-';
+  $('btnReenviarEmail').hidden = d.simulado || !d.email || d.emailVerified;
+  $('btnNovaSenha').hidden = d.simulado || !d.email;
+  if (!d.simulado && d.email && !d.emailVerified && !sessionStorage.getItem('vitalar-aviso-email')) {
+    sessionStorage.setItem('vitalar-aviso-email', '1');
+    mostrarAviso('Confirme o seu e-mail: enviamos um link quando você criou a conta.', 'Ver', () => irPara('ajustes', true), 8000);
+  }
+}
+async function acaoConta(botao, fazer, ok) {
+  botao.disabled = true;
+  try { await fazer(); $('contaAviso').textContent = ok; $('contaAviso').className = 'qr-status ok'; }
+  catch (err) { console.error(err); $('contaAviso').textContent = 'Não foi possível: ' + err.message; $('contaAviso').className = 'qr-status erro'; }
+  finally { botao.disabled = false; }
+}
+$('btnReenviarEmail').addEventListener('click', (ev) => acaoConta(ev.currentTarget, reenviarVerificacao,
+  'Enviamos de novo o link de confirmação. Confira também o spam.'));
+$('btnNovaSenha').addEventListener('click', (ev) => acaoConta(ev.currentTarget, pedirNovaSenha,
+  'Enviamos para o seu e-mail um link para criar uma nova senha.'));
 
 function mostrarVinculo(uid) {
   $('cartaoVincular').hidden = false;
@@ -2259,7 +2295,7 @@ async function conectarFirebase() {
   definirConexao('Entrar', 'simulacao');
   const user = await exigirLogin({
     titulo: 'Entrar no Vitalar',
-    texto: 'Primeira vez? Toque em "Criar conta". Os dados da coleira (posição, saúde e alertas) são privados: só você e a coleira acessam.'
+    texto: 'Acompanhe a saúde do seu pet e saiba na hora se ele saiu de casa.'
   });
   // pets desta conta: nenhum -> cadastro; pet escolhido não é desta conta -> o primeiro dela
   let meus;
@@ -2367,4 +2403,10 @@ if (configurado) {
   definirConexao('Modo simulação', 'simulacao');
   iniciarPetsSimulacao();
   ligarSimulador();
+  // modo de teste da tela de entrada (sem Firebase). "?semlogin" pula, para os testes automáticos.
+  if (!new URLSearchParams(location.search).has('semlogin')) {
+    exigirLogin({ titulo: 'Entrar no Vitalar', texto: 'Acompanhe a saúde do seu pet e saiba na hora se ele saiu de casa.' })
+      .then((u) => { mostrarConta(u.convidado ? 'Convidado' : u.email); })
+      .catch((err) => console.error('entrada', err));
+  }
 }

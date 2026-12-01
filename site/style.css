@@ -538,11 +538,78 @@ body[data-encontrado='true'] #btnPerdido2 { background: var(--azul); border-colo
 .aviso button[hidden] { display: none; }
 
 /* ---------------------------------------------------------------- login */
+/* cartão em tela cheia (cadastro do pet, em cadastro.js) */
 .login-fundo { position: fixed; inset: 0; z-index: 5000; display: grid; place-items: center; padding: 20px; background: var(--fundo); }
 .login-cartao { width: min(380px, 100%); display: grid; gap: 12px; background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); padding: 24px; }
 .login-marca { font-weight: 700; color: var(--suave); }
 .login-cartao h1 { font-size: 1.4rem; }
-.login-links { display: flex; justify-content: space-between; gap: 8px; }
+
+/* ---------------------------------------------------------------- tela de entrada (conta.js) */
+body.com-entrada { overflow: hidden; }
+.entrada {
+  position: fixed; inset: 0; z-index: 5000; overflow-y: auto;
+  display: grid; grid-template-columns: minmax(260px, 0.85fr) 1.15fr; background: var(--fundo);
+}
+.entrada-marca {
+  background: var(--grama-esc); color: #fff; padding: 48px 40px;
+  display: flex; flex-direction: column; justify-content: center; gap: 12px;
+}
+.entrada-marca img { width: 56px; height: 56px; background: #fff; border-radius: 14px; padding: 6px; }
+.entrada-nome { font-size: 1.9rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.1; margin-top: 8px; }
+.entrada-lema { font-size: 1.05rem; color: #d7ebde; max-width: 26ch; }
+.entrada-promessas { list-style: none; display: grid; gap: 14px; margin-top: 28px; max-width: 34ch; }
+.entrada-promessas li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; align-items: start; color: #eef7f1; font-size: 0.95rem; }
+.entrada-promessas svg { width: 22px; height: 22px; color: var(--bolinha); }
+.entrada-corpo { display: grid; place-items: center; padding: 40px 24px; }
+.entrada-caixa { width: min(400px, 100%); display: grid; gap: 14px; }
+.entrada-caixa h1 { font-size: 1.5rem; line-height: 1.25; }
+.entrada-caixa h2 { font-size: 1.15rem; }
+.entrada-texto { color: var(--suave); }
+.entrada-texto:empty { display: none; }
+.entrada-teste { background: var(--ambar-claro); color: var(--tinta); border-left: 4px solid var(--ambar); padding: 10px 12px; border-radius: var(--raio-botao); font-size: 0.88rem; }
+.entrada-abas { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--linha); margin-top: 4px; }
+.entrada-abas button {
+  background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 4px 9px; margin-bottom: -1px;
+  font: 600 0.98rem var(--fonte); color: var(--suave); cursor: pointer;
+}
+.entrada-abas button[aria-selected='true'] { color: var(--grama-esc); border-bottom-color: var(--grama); }
+.entrada-abas button:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
+.entrada-form { display: grid; gap: 12px; }
+.entrada-form .link { justify-self: start; }
+.entrada-form .qr-status:empty { display: none; }
+.senha-caixa { position: relative; display: block; }
+.senha-caixa input { width: 100%; padding-right: 44px; }
+.ver-senha {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 36px; height: 36px; display: grid; place-items: center;
+  background: none; border: 0; border-radius: 6px; color: var(--suave); cursor: pointer;
+}
+.ver-senha svg { width: 20px; height: 20px; }
+.ver-senha[aria-pressed='true'] { color: var(--grama-esc); }
+.ver-senha:focus-visible { outline: 2px solid var(--azul); }
+.marcar { display: flex; gap: 10px; align-items: flex-start; font-size: 0.9rem; color: var(--tinta); cursor: pointer; }
+.marcar input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--grama); }
+.aceite a { color: var(--azul); font-weight: 600; }
+.medidor { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: -4px; }
+.medidor i { height: 4px; border-radius: 2px; background: var(--linha); }
+.medidor i.n0, .medidor i.n1 { background: var(--vermelho); }
+.medidor i.n2 { background: var(--amarelo); }
+.medidor i.n3, .medidor i.n4 { background: var(--grama); }
+.regras-senha { margin-top: -6px; }
+.regras-senha.ok { color: var(--grama-esc); }
+.entrada-convidado { border-top: 1px solid var(--linha); padding-top: 14px; }
+.entrada-convidado .botao { width: 100%; }
+.entrada-rodape { display: flex; gap: 8px; justify-content: center; font-size: 0.85rem; color: var(--suave); margin-top: 6px; }
+.entrada-rodape a { color: var(--suave); }
+@media (max-width: 760px) {
+  .entrada { grid-template-columns: 1fr; align-content: start; }
+  .entrada-marca { padding: 20px 20px 18px; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px 12px; }
+  .entrada-marca img { width: 40px; height: 40px; padding: 4px; border-radius: 10px; }
+  .entrada-nome { font-size: 1.4rem; margin: 0; }
+  .entrada-lema { flex-basis: 100%; font-size: 0.95rem; }
+  .entrada-promessas { display: none; }
+  .entrada-corpo { padding: 24px 20px 32px; place-items: start center; }
+}
 
 /* ---------------------------------------------------------------- rede do bairro */
 .bz-garantias { list-style: disc; padding-left: 1.2em; display: grid; gap: 4px; margin: 10px 0 16px; font-size: 0.92rem; }
@@ -1170,3 +1237,37 @@ body[data-estado='passeio'] .plaquinha::before { border-color: var(--azul); }
 body[data-estado='passeio'] .regua b { background: var(--azul); }
 body[data-estado='passeio'] .lateral-pet small { background: #e3effb; color: var(--azul); }
 #btnPasseioModo.ativo { background: var(--azul); border-color: var(--azul); color: #fff; }
+
+/* ---------------------------------------------------------------- cartão Conta e privacidade */
+.conta-dados { display: grid; gap: 10px; margin: 4px 0 8px; }
+.conta-dados div { display: grid; grid-template-columns: 130px 1fr; gap: 12px; align-items: baseline; }
+.conta-dados dt { color: var(--suave); font-size: 0.88rem; }
+.conta-dados dd { overflow-wrap: anywhere; }
+.etiqueta-mini { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; vertical-align: 1px; }
+.etiqueta-mini.ok { background: var(--grama-claro); color: var(--grama-esc); }
+.etiqueta-mini.atencao { background: var(--ambar-claro); color: var(--ambar); }
+.conta-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.conta-links { margin-top: 10px; }
+.conta-links a { color: var(--azul); }
+@media (max-width: 520px) { .conta-dados div { grid-template-columns: 1fr; gap: 0; } }
+
+/* ---------------------------------------------------------------- páginas de Privacidade e Termos */
+.pagina-legal { background: var(--fundo); }
+.legal-topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 24px; background: var(--papel); border-bottom: 1px solid var(--linha); }
+.legal-marca { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1rem; color: var(--tinta); text-decoration: none; }
+.legal-topo nav { display: flex; gap: 18px; }
+.legal-topo nav a { color: var(--suave); font-weight: 600; text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent; }
+.legal-topo nav a[aria-current='page'] { color: var(--grama-esc); border-bottom-color: var(--grama); }
+.legal-texto { max-width: 70ch; margin: 0 auto; padding: 36px 24px 64px; line-height: 1.65; }
+.legal-texto h1 { font-size: 1.8rem; line-height: 1.2; }
+.legal-versao { color: var(--suave); font-size: 0.9rem; margin: 4px 0 20px; }
+.legal-resumo { background: var(--grama-claro); border-left: 4px solid var(--grama); padding: 12px 16px; border-radius: var(--raio-botao); margin-bottom: 8px; }
+.legal-texto h2 { font-size: 1.15rem; margin: 28px 0 8px; }
+.legal-texto p + p { margin-top: 10px; }
+.legal-texto ul { padding-left: 1.2em; display: grid; gap: 6px; margin-top: 6px; }
+.legal-texto a { color: var(--azul); }
+.legal-tabela { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 0.92rem; background: var(--papel); }
+.legal-tabela th, .legal-tabela td { text-align: left; vertical-align: top; padding: 8px 10px; border: 1px solid var(--linha); }
+.legal-tabela th { background: var(--grama-claro); }
+.preencher { background: var(--ambar-claro); color: var(--ambar); font-weight: 700; padding: 0 4px; border-radius: 4px; }
+@media (max-width: 600px) { .legal-tabela, .legal-tabela tbody, .legal-tabela tr, .legal-tabela td { display: block; } .legal-tabela thead { display: none; } .legal-tabela tr { border: 1px solid var(--linha); margin-bottom: 8px; } .legal-tabela td { border: 0; padding: 4px 10px; } .legal-tabela td:first-child { font-weight: 700; padding-top: 8px; } }

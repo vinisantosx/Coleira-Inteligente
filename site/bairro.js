@@ -17,13 +17,14 @@ function avisar(texto) {
 }
 
 async function iniciar() {
-  if (configurado) {
+  // com o Firebase: conta obrigatória. Na simulação: a mesma tela no modo de teste ("?semlogin" pula).
+  if (configurado || !new URLSearchParams(location.search).has('semlogin')) {
     const u = await exigirLogin({
       titulo: 'Rede de alerta do bairro',
-      texto: 'Entre ou crie uma conta para receber alertas de pets perdidos perto de você. Ninguém vê o seu e-mail nem onde você mora.'
+      texto: 'Receba alertas de pets perdidos perto de você e ajude a trazê-los de volta. Ninguém vê o seu e-mail nem onde você mora.'
     });
     $('contaLateral').hidden = false;
-    $('contaEmail').textContent = u.email;
+    $('contaEmail').textContent = u.convidado ? 'Convidado' : u.email;
     $('btnSair').addEventListener('click', () => sair());
   }
   // na simulação, oferece a região de exemplo (a mesma da área segura padrão)

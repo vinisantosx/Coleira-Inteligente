@@ -1,0 +1,7 @@
+# Avisa (com um pull request) quando sair versao nova com correcao das actions usadas no deploy.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

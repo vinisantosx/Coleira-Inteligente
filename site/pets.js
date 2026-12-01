@@ -34,8 +34,10 @@ function slug(nome) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'pet';
 }
 export function novoIdPet(nome) {
-  const sorte = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
-  return `${slug(nome)}-${sorte}`;
+  // 8 caracteres sorteados sem viés: o id abre o perfil público, então não pode ser fácil de adivinhar
+  const alfabeto = 'abcdefghjkmnpqrstuvwxyz23456789', sorte = [];
+  while (sorte.length < 8) for (const b of crypto.getRandomValues(new Uint8Array(16))) if (b < 248 && sorte.length < 8) sorte.push(alfabeto[b % 31]);
+  return `${slug(nome)}-${sorte.join('')}`;
 }
 
 // ---------------------------------------------------------------- simulação

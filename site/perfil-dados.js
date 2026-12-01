@@ -96,6 +96,9 @@ export function adicionarAvistamentoLocal(a) {
 }
 
 // ---------- utilidades ----------
+// Só mostra foto embutida (data:image/...;base64). Link externo revelaria o IP de quem abre.
+export const fotoSegura = (f) => (typeof f === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(f) ? f : '');
+
 export function telefoneWhatsApp(tel) {
   let d = String(tel || '').replace(/\D/g, '');
   if (d.length === 10 || d.length === 11) d = '55' + d;   // número brasileiro sem DDI

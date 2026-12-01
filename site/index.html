@@ -2,6 +2,9 @@
 <html lang="pt-br">
   <head>
     <meta charset="UTF-8" />
+    <!-- Política de segurança: só roda script daqui, do Leaflet (unpkg) e do Firebase (gstatic).
+         O hash é do script de aparência no topo da página: se mudar aquele script, gere o hash de novo. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-b6r6zrT0HALGtslltX7gAyIYicMqbumOx02AKXOTYqc=' https://unpkg.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://unpkg.com; connect-src 'self' https://*.googleapis.com https://www.gstatic.com https://*.firebaseio.com wss://*.firebaseio.com http://127.0.0.1:* http://localhost:*; worker-src 'self'; manifest-src 'self'; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Vitalar | Saúde e segurança do pet</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -15,7 +18,7 @@
     <link rel="icon" href="icones/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="icones/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href="icones/apple-touch-icon.png" />
-    <link rel="stylesheet" href="style.css?v=2026-11-30b" />
+    <link rel="stylesheet" href="style.css?v=2026-12-01b" />
     <script>
       // aparência escolhida pelo tutor (Configurações > Aparência), aplicada antes da página aparecer
       (function () {
@@ -441,6 +444,22 @@
               <button type="button" class="botao primario" id="btnInstalar2" hidden><svg aria-hidden="true"><use href="#i-celular"/></svg>Instalar app</button>
             </section>
 
+            <section class="bloco conta-cartao" id="cartaoConta" aria-labelledby="tituloConta" hidden>
+              <h2 id="tituloConta"><svg class="h-icone" aria-hidden="true"><use href="#i-pessoa"/></svg>Conta e privacidade</h2>
+              <dl class="conta-dados">
+                <div><dt>Conta</dt><dd id="contaNome">-</dd></div>
+                <div><dt>E-mail</dt><dd><span id="contaEmail2">-</span> <span class="etiqueta-mini" id="contaVerificado" hidden></span></dd></div>
+                <div><dt>Termos aceitos</dt><dd id="contaTermos">-</dd></div>
+              </dl>
+              <p class="qr-status" id="contaAviso" role="status"></p>
+              <div class="conta-acoes">
+                <button type="button" class="botao" id="btnReenviarEmail" hidden>Reenviar a confirmação do e-mail</button>
+                <button type="button" class="botao" id="btnNovaSenha" hidden>Trocar a senha</button>
+                <button type="button" class="botao" id="btnSair2">Sair da conta</button>
+              </div>
+              <p class="dica conta-links"><a href="privacidade.html" target="_blank" rel="noopener">Política de privacidade</a> · <a href="termos.html" target="_blank" rel="noopener">Termos de uso</a></p>
+            </section>
+
             <section class="bloco" id="blocoColeira">
               <h2><svg class="h-icone" aria-hidden="true"><use href="#i-cadeado"/></svg>Coleira e pets</h2>
               <div class="coleira-linha">
@@ -640,7 +659,8 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" crossorigin="anonymous"></script>
-    <script type="module" src="script.js?v=2026-11-30b"></script>
+    <!-- gerador de QR (qrcode-generator 1.4.4, MIT), servido daqui: nenhum script de terceiros sem verificação -->
+    <script src="qrcode.js?v=2026-12-01b"></script>
+    <script type="module" src="script.js?v=2026-12-01b"></script>
   </body>
 </html>
