@@ -50,6 +50,13 @@ const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;
 let passeio = null;              // modo passeio: { ate: Date, em: Date } (ver "modo passeio")
 let passeioAcabouEm = null;      // para explicar o alarme quando o tempo acabou com o pet fora
 let anterior = { fora: null, coleiraNoPet: null };
+// Troca de área: por 2 min o site calcula dentro/fora pela área nova e não dispara alerta,
+// enquanto a coleira (que busca a área a cada 30 s) se atualiza. Evita "saiu" + "voltou" falsos.
+const GRACA_AREA_MS = 120000;
+let gracaAreaAte = 0;
+let areaLida = false;                 // já veio a área do Firebase (antes disso não há alerta de saída)
+let casaAutomatica = false;           // a casa já foi marcada sozinha pela posição da coleira
+let posicaoMostrada = false;          // 1ª posição: o marcador vai direto, sem "andar" desde a casa
 let alertasLocais = [];
 const historicoBpm = [];
 const trilha = [];
@@ -235,7 +242,10 @@ function renderEstado(e, novo = true) {
   // Quem decide "fora" é a coleira (com margem e confirmação contra o erro do GPS).
   // Sem esse dado, o site calcula pela área salva.
   const foraCalc = temPosicao && limiteArea(area, e.lat, e.lng) > 0;
-  const fora = (typeof e.dentroArea === 'boolean' ? !e.dentroArea : foraCalc) && (temPosicao || !!saida);
+  const emAjuste = Date.now() < gracaAreaAte;
+  const usaColeira = typeof e.dentroArea === 'boolean' && !emAjuste;
+  const fora = (usaColeira ? !e.dentroArea : foraCalc) && (temPosicao || !!saida);
+  marcarCasaPelaColeira(e, temPosicao);
   // Modo demonstração: a pulseira está no estande, no Wi-Fi, então a posição (simulada)
   // continua chegando fora da área. Uma coleira normal fora de casa fica sem internet.
   const aoVivo = !!e.demo && temPosicao;
@@ -308,7 +318,8 @@ function renderEstado(e, novo = true) {
   // mapa: dentro da área, a posição sincronizada; fora, o último ponto registrado
   if (ponto) {
     marcadorPet.setIcon(iconePet(foraAlarme));
-    moverSuave(marcadorPet, [ponto.lat, ponto.lng]);
+    if (posicaoMostrada) moverSuave(marcadorPet, [ponto.lat, ponto.lng]);
+    else { marcadorPet.setLatLng([ponto.lat, ponto.lng]); posicaoMostrada = true; }
     marcadorPet.bindPopup(emPasseioFora
       ? `<b>${escHtml(nomePet())}</b> saiu para passear às ${fmtHora(saida.em)}.<br>${aoVivo ? 'Posição simulada ao vivo (demonstração).' : 'Ponto em que ele saiu.'}`
       : fora
@@ -322,6 +333,20 @@ function renderEstado(e, novo = true) {
   if (novo) verificarMudancas(e, foraAlarme);
   renderBotaoPasseio(fora);
   if (novo && Date.now() - ultimoRenderSaude > 3000) renderSaude();
+}
+
+// Primeiro uso: sem área salva, a casa é marcada sozinha na posição da coleira
+// (GPS firme, 5+ satélites). O tutor pode ajustar depois em "Área segura".
+function marcarCasaPelaColeira(e, temPosicao) {
+  if (casaAutomatica || areaSalva || !areaLida && db || !temPosicao || e.demo) return;
+  if (e.gpsFix === false || (e.satelites || 0) < 5) return;
+  casaAutomatica = true;
+  const nova = completar({ lat: +(+e.lat).toFixed(6), lng: +(+e.lng).toFixed(6), raio: AREA_PADRAO.raio });
+  gravarArea(nova).then(() => {
+    if (!db) { area = normalizarArea(nova, AREA_PADRAO); desenharArea(); }
+    map.setView([nova.lat, nova.lng], 18);
+    mostrarAviso(`Casa marcada sozinha onde a coleira está (raio de ${nova.raio} m). Ajuste em "Área segura" se quiser.`, null, null, 7000);
+  }).catch((err) => { casaAutomatica = false; console.error('casa automática', err); });
 }
 
 // rastro de patinhas: as últimas posições do pet
@@ -629,7 +654,9 @@ function renderAlertasLocais() {
 }
 
 function verificarMudancas(e, fora) {
-  if (anterior.fora === false && fora) avisar(`${nomePet()} saiu da área segura!`);
+  // sem área do Firebase ainda, ou logo depois de trocar a área: só registra, sem alerta
+  const silencio = !areaLida || Date.now() < gracaAreaAte;
+  if (!silencio && anterior.fora === false && fora) avisar(`${nomePet()} saiu da área segura!`);
   if (anterior.coleiraNoPet === true && !e.coleiraNoPet) avisar(`A coleira de ${nomePet()} foi removida!`);
   anterior = { fora, coleiraNoPet: e.coleiraNoPet };
 }
@@ -875,6 +902,8 @@ document.addEventListener('keydown', (ev) => {
 });
 
 async function gravarArea(a) {
+  gracaAreaAte = Date.now() + GRACA_AREA_MS;
+  saida = null;
   const doc = paraFirestore(a);
   if (db) await fs.setDoc(fs.doc(db, 'pets', PET_ID, 'config', 'area'), { ...doc, atualizadoEm: fs.serverTimestamp() });
   else salvarAreaLocal(doc);
@@ -2367,12 +2396,17 @@ async function conectarFirebase() {
   }, (err) => console.error('passeio', err));
 
   fs.onSnapshot(fs.doc(db, 'pets', PET_ID, 'config', 'area'), (snap) => {
+    const areaSalvaAntes = areaSalva;
     areaSalva = snap.exists();
     renderPassosPainel();
-    if (!snap.exists()) return;
+    if (!snap.exists()) { areaLida = true; if (ultimoEstado) renderEstado(ultimoEstado, false); return; }
     const d = snap.data();
-    area = normalizarArea(d, AREA_PADRAO);
+    const nova = normalizarArea(d, AREA_PADRAO);
+    if (areaLida && areaSalvaAntes && !mesmaArea(nova, area)) { gracaAreaAte = Date.now() + GRACA_AREA_MS; saida = null; }
+    area = nova;
+    areaLida = true;
     desenharArea();                 // um rascunho em andamento continua sendo mostrado
+    if (ultimoEstado) renderEstado(ultimoEstado, false);   // distância e dentro/fora já com a área nova
   });
 
   // resumos diários dos últimos 14 dias (id = AAAA-MM-DD: dá para filtrar pelo id, sem índice extra)

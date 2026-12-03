@@ -5,7 +5,7 @@
 //   bibliotecas de CDN          cache primeiro (as URLs têm versão fixa, nunca mudam)
 //   blocos do mapa              cópia guardada na hora e atualizada por trás (até 300 blocos)
 //   Firebase (dados, login)     nunca passa por aqui: o próprio SDK guarda os dados offline
-const VERSAO = 'vitalar-v12';
+const VERSAO = 'vitalar-v13';
 const SITE = VERSAO + '-site';
 const LIBS = VERSAO + '-libs';
 const MAPA = VERSAO + '-mapa';

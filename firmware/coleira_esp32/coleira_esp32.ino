@@ -104,7 +104,7 @@ enum MotivoEnvio : uint8_t;
 #define ENVIO_MIN_FORA_MS      15000UL   // fora da area ou modo perdido: a cada 15 s se estiver andando
 #endif
 #ifndef INTERVALO_AREA_MS
-#define INTERVALO_AREA_MS     300000UL   // busca a area segura a cada 5 min
+#define INTERVALO_AREA_MS      30000UL   // busca a area segura a cada 30 s (troca de casa vale logo)
 #endif
 #ifndef INTERVALO_PERDIDO_MS
 #define INTERVALO_PERDIDO_MS   60000UL   // confere o modo pet perdido a cada 1 min
@@ -162,6 +162,11 @@ struct Evento { TipoEvento tipo; double lat, lng; };
 
 Estado estado;
 Area area;
+// A area so vale depois de vir do site: antes disso (ou com a casa padrao do firmware)
+// a coleira nao decide "saiu/voltou", para nao mandar alerta falso.
+bool areaDefinida = false;
+// O tutor trocou a area: a coleira reavalia dentro/fora em silencio, sem alerta.
+bool areaTrocada = false;
 Dia dia;
 Base base;
 Preferences prefs;
@@ -559,6 +564,22 @@ void lerGPS() {
   estado.velocidadeKmh = l.kmh;
   double limite = distanciaAoLimite(a, estado.lat, estado.lng, &estado.distancia);
 
+  // Sem area do site ainda: so mostra a posicao, nao decide nada.
+  if (!areaDefinida) { seguidas = 0; xSemaphoreGive(trava); return; }
+  // Area nova (tutor salvou outra casa): ajusta dentro/fora direto, sem alerta.
+  if (areaTrocada && l.boa) {
+    areaTrocada = false;
+    seguidas = 0;
+    bool dentroAgora = limite <= 0;
+    if (dentroAgora != estado.dentroArea) {
+      estado.dentroArea = dentroAgora;
+      if (dentroAgora) saiuEmPasseio = false;
+      Serial.printf("[area] area nova: agora %s (sem alerta)\n", dentroAgora ? "DENTRO" : "FORA");
+    }
+    xSemaphoreGive(trava);
+    return;
+  }
+
   // 3) Leitura ruim nao decide nada: nao conta e nem zera a sequencia.
   if (!l.boa) { xSemaphoreGive(trava); return; }
 
@@ -788,12 +809,23 @@ bool lerAreaFirestore(const String &resp, Area &nova) {
 void buscarArea() {
   String resp;
   int cod = requisicao("GET", urlFirestore("pets/" + petId + "/config/area"), "", &resp);
+  if (cod == 404) {
+    static bool avisou = false;
+    if (!avisou) Serial.println("[area] nenhuma area salva no site ainda: sem alertas de saida ate o tutor marcar a casa");
+    avisou = true;
+    return;
+  }
   if (cod != 200) { Serial.printf("[area] GET %d (usando a area atual)\n", cod); return; }
   Area nova;
   if (!lerAreaFirestore(resp, nova)) return;
   xSemaphoreTake(trava, portMAX_DELAY);
+  bool mudou = !areaDefinida || nova.lat != area.lat || nova.lng != area.lng || nova.raio != area.raio || nova.n != area.n || nova.escala != area.escala;
+  for (int i = 0; !mudou && i < nova.n; i++) mudou = nova.plat[i] != area.plat[i] || nova.plng[i] != area.plng[i];
   area = nova;
+  if (mudou) areaTrocada = true;
+  areaDefinida = true;
   xSemaphoreGive(trava);
+  if (!mudou) return;                     // mesma area: nao repete a mensagem a cada 30 s
   if (nova.n) Serial.printf("[area] poligono com %d cantos, casa %.6f, %.6f (meia largura %.0f m)\n", nova.n, nova.lat, nova.lng, nova.escala);
   else Serial.printf("[area] circulo: casa %.6f, %.6f raio %.0f m\n", nova.lat, nova.lng, nova.raio);
 }
