@@ -5,14 +5,15 @@
 // como "COLE_AQUI", o site roda em MODO SIMULACAO (sem coleira).
 // =============================================================
 export const firebaseConfig = {
-  apiKey: "COLE_AQUI",
-  authDomain: "seu-projeto.firebaseapp.com",
-  projectId: "seu-projeto",
-  storageBucket: "seu-projeto.appspot.com",
-  messagingSenderId: "000000000000",
-  appId: "1:000000000000:web:0000000000000000"
+  apiKey: "AIzaSyBazAI8i1-mYeY45QlL-yxZSbJrUkpQI0M",
+  authDomain: "vitalar-9e1f6.firebaseapp.com",
+  databaseURL: "https://vitalar-9e1f6-default-rtdb.firebaseio.com",
+  projectId: "vitalar-9e1f6",
+  storageBucket: "vitalar-9e1f6.firebasestorage.app",
+  messagingSenderId: "1054116022322",
+  appId: "1:1054116022322:web:7f0e8a305089615da6d42b",
+  measurementId: "G-35G1FLNFRF"
 };
-
 // Deve ser igual ao PET_ID do firmware (config.h)
 export const PET_ID = "rex";
 export const PET_NOME = "Rex";

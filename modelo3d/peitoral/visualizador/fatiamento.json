@@ -1,0 +1,51 @@
+[
+ {
+  "arquivo": "00_mesa_completa.gcode",
+  "tempo": "6h 21m 28s",
+  "gramas": 59.79,
+  "metros": 19.57,
+  "camadas": 122
+ },
+ {
+  "arquivo": "01_case_base.gcode",
+  "tempo": "3h 34m 9s",
+  "gramas": 34.69,
+  "metros": 11.36,
+  "camadas": 122
+ },
+ {
+  "arquivo": "02_case_tampa.gcode",
+  "tempo": "59m 57s",
+  "gramas": 9.9,
+  "metros": 3.24,
+  "camadas": 20
+ },
+ {
+  "arquivo": "03_bandeja_isolante.gcode",
+  "tempo": "20m 46s",
+  "gramas": 3.39,
+  "metros": 1.11,
+  "camadas": 6
+ },
+ {
+  "arquivo": "04_sensor_base.gcode",
+  "tempo": "49m 4s",
+  "gramas": 7.04,
+  "metros": 2.31,
+  "camadas": 36
+ },
+ {
+  "arquivo": "05_sensor_tampa.gcode",
+  "tempo": "13m 23s",
+  "gramas": 2.09,
+  "metros": 0.69,
+  "camadas": 8
+ },
+ {
+  "arquivo": "06_clipe_alca_x4.gcode",
+  "tempo": "23m 49s",
+  "gramas": 2.52,
+  "metros": 0.82,
+  "camadas": 40
+ }
+]

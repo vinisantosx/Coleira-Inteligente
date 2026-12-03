@@ -38,9 +38,25 @@
 #include "time.h"
 #include <Preferences.h>
 #include "config.h"
+
+// --- Montagem provisoria (dez/2026): sem MAX30102 (queimou) e sem bateria (USB do notebook) ---
+// Presenca pelo HC-SR04 (so na bancada, nunca no animal) e batimento ficticio.
+// Quando chegarem o sensor novo e a bateria, acrescente  #define MONTAGEM_FINAL  no config.h.
+#ifndef MONTAGEM_FINAL
+  #ifndef PRESENCA_ULTRASSOM
+  #define PRESENCA_ULTRASSOM
+  #endif
+  #ifndef ALIMENTACAO_USB
+  #define ALIMENTACAO_USB
+  #endif
+#endif
 #include "certificados.h"
 #include "provisionamento.h"
 void conferirPareamento();   // definida mais abaixo
+// A IDE do Arduino cria sozinha os prototipos das funcoes e os coloca no topo do arquivo,
+// antes destes tipos; declarar os nomes aqui evita o erro "'Leitura' does not name a type".
+struct Leitura;
+enum MotivoEnvio : uint8_t;
 
 // --- Modo demonstracao (exposicao): veja demo.h ---
 // Na exposicao a pulseira fica no USB do notebook e tudo responde em segundos.
@@ -240,15 +256,69 @@ void lerBateria() {
   if (pct > BATERIA_BAIXA_PCT + 10) avisou = false;
 }
 
+// ------------------------------------------------ presenca por ultrassom (provisorio)
+// Enquanto o MAX30102 nao chega: um HC-SR04 diz se a coleira esta no pet (algo encostado
+// no sensor) e o batimento e FICTICIO. Uso so na bancada: o HC-SR04 emite em 40 kHz, som
+// que caes e gatos escutam, e o pelo absorve o eco. Nunca coloque no animal.
+#ifdef PRESENCA_ULTRASSOM
+#ifndef PINO_TRIG
+#define PINO_TRIG        26
+#endif
+#ifndef PINO_ECHO
+#define PINO_ECHO        27     // HC-SR04 de 5 V: o ECHO passa por um divisor 1k/2k
+#endif
+#ifndef PRESENCA_ATE_CM
+#define PRESENCA_ATE_CM  8      // algo a ate 8 cm do sensor = coleira no pet
+#endif
+#ifndef BPM_SIMULADO
+#define BPM_SIMULADO
+#endif
+volatile float ultimaDistanciaCm = -1;
+
+float medirDistanciaCm() {
+  digitalWrite(PINO_TRIG, LOW);  delayMicroseconds(2);
+  digitalWrite(PINO_TRIG, HIGH); delayMicroseconds(10);
+  digitalWrite(PINO_TRIG, LOW);
+  unsigned long us = pulseIn(PINO_ECHO, HIGH, 25000UL);   // ate ~4 m; sem eco = 0
+  return us ? us / 58.0f : -1;
+}
+#endif
+
+#ifdef BPM_SIMULADO
+// Batimento ficticio, so para a tela do app e do Telegram (marcado como "ficticio").
+// Nunca entra no aprendizado de saude nem gera alerta de batimento.
+int bpmFicticio() {
+  static float v = 0;
+  static unsigned long ult = 0;
+  if (v == 0) v = 80 + (esp_random() % 16);
+  if (millis() - ult >= 2000) {
+    ult = millis();
+    v += ((int)(esp_random() % 61) - 30) / 10.0f;   // passo de -3 a +3 bpm
+    v += (88 - v) * 0.05f;                         // volta devagar para perto de 88
+    v = constrain(v, 65.0f, 120.0f);
+  }
+  return (int)lroundf(v);
+}
+#endif
+
 void lerSensorCardiaco() {
+#ifdef PRESENCA_ULTRASSOM
+  static unsigned long ultMedida = 0;
+  if (millis() - ultMedida < 200) return;          // 5 medidas por segundo
+  ultMedida = millis();
+  float cm = medirDistanciaCm();
+  ultimaDistanciaCm = cm;
+  bool agora = cm >= 0 && cm <= PRESENCA_ATE_CM;
+#else
   if (!sensorOk) return;
   long ir = sensor.getIR();
   ultimoIR = ir;
+  bool agora = ir > LIMIAR_PRESENCA_IR;            // IR alto = sensor encostado no pet
+#endif
 
-  // presenca: IR alto = sensor encostado no pet. Debounce para evitar alarme falso.
+  // presenca: debounce para evitar alarme falso
   static bool noPet = false;
   static unsigned long desde = 0;
-  bool agora = ir > LIMIAR_PRESENCA_IR;
   if (agora != noPet) {
     if (desde == 0) desde = millis();
     unsigned long espera = agora ? 3000 : 8000;    // remover exige 8 s seguidos
@@ -266,6 +336,9 @@ void lerSensorCardiaco() {
     }
   } else desde = 0;
 
+#ifdef PRESENCA_ULTRASSOM
+  bpmMedio = noPet ? bpmFicticio() : 0;
+#else
   if (agora && checkForBeat(ir)) {
     unsigned long d = millis() - ultimoBatimento;
     ultimoBatimento = millis();
@@ -278,13 +351,16 @@ void lerSensorCardiaco() {
     }
   }
   if (!agora || millis() - ultimoBatimento > 6000) { bpmMedio = 0; qtdLeituras = 0; }
+#endif
 
   static unsigned long ultPub = 0;
   if (millis() - ultPub > 500) {
     ultPub = millis();
     xSemaphoreTake(trava, portMAX_DELAY);
     estado.bpm = bpmMedio;
-    if (bpmMedio > 0) { somaBpmMin += bpmMedio; nBpmMin++; }
+#ifndef BPM_SIMULADO
+    if (bpmMedio > 0) { somaBpmMin += bpmMedio; nBpmMin++; }   // ficticio nao ensina o "normal dele"
+#endif
     xSemaphoreGive(trava);
   }
 }
@@ -774,6 +850,9 @@ int publicarEstado(const Estado &e) {
     char b[25]; strftime(b, sizeof(b), "%Y-%m-%dT%H:%M:%SZ", &u);
     f["passeioAte"]["timestampValue"] = b;
   }                 // sem bateria: o site mostra "USB"
+#ifdef BPM_SIMULADO
+  f["bpmSimulado"]["booleanValue"] = true;                     // o site mostra "ficticio"
+#endif
 #ifdef MODO_DEMO
   f["demo"]["booleanValue"] = true;                            // o site mostra "posicao simulada"
   f["demoFase"]["stringValue"] = nomeFaseDemo(e.demoFase);
@@ -1161,7 +1240,15 @@ void setup() {
   carregarBase();
 
   SerialGPS.begin(9600, SERIAL_8N1, PINO_GPS_RX, PINO_GPS_TX);
+  Serial.printf("[gps] lendo o TX do GPS no GPIO%d (o teste que funcionou usou o GPIO16)\n", PINO_GPS_RX);
 
+#ifdef PRESENCA_ULTRASSOM
+  pinMode(PINO_TRIG, OUTPUT);
+  pinMode(PINO_ECHO, INPUT);
+  Serial.printf("[presenca] ultrassom no lugar do MAX30102 (TRIG %d, ECHO %d): no pet = algo a ate %d cm\n",
+                PINO_TRIG, PINO_ECHO, (int)PRESENCA_ATE_CM);
+  Serial.println("[presenca] batimentos FICTICIOS: nao entram no aprendizado de saude nem geram alerta");
+#else
   Wire.begin(PINO_SDA, PINO_SCL);
   sensorOk = sensor.begin(Wire, I2C_SPEED_FAST);
   if (sensorOk) {
@@ -1172,6 +1259,7 @@ void setup() {
   } else {
     Serial.println("[max30102] NAO encontrado - confira SDA/SCL e alimentacao");
   }
+#endif
 
 #ifdef MODO_DEMO
   Serial.println("[demo] MODO DEMONSTRACAO: a posicao e simulada a partir da area do site.");
@@ -1194,6 +1282,14 @@ void loop() {
 
   // depuracao: mostra o IR para calibrar LIMIAR_PRESENCA_IR
   static unsigned long ult = 0;
+#ifdef PRESENCA_ULTRASSOM
+  if (millis() - ult > 2000) {
+    ult = millis();
+    Serial.printf("[debug] distancia %.1f cm  noPet %d  bpm %d (ficticio)  sats %d  fix %d  gps %lu bytes, %lu frases ok, %lu com erro\n", ultimaDistanciaCm,
+                  (int)estado.coleiraNoPet, bpmMedio, (int)gps.satellites.value(), gps.location.isValid(),
+                  (unsigned long)gps.charsProcessed(), (unsigned long)gps.passedChecksum(), (unsigned long)gps.failedChecksum());
+  }
+#else
   if (millis() - ult > 2000 && sensorOk) {
     ult = millis();
 #ifdef MODO_DEMO
@@ -1202,4 +1298,5 @@ void loop() {
     Serial.printf("[debug] IR %ld  sats %d  fix %d\n", ultimoIR, (int)gps.satellites.value(), gps.location.isValid());
 #endif
   }
+#endif
 }

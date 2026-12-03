@@ -1,0 +1,81 @@
+{
+ "pecas": {
+  "01_case_base": {
+   "estanque": true,
+   "volume_cm3": 35.48,
+   "massa_petg_g": 45.1,
+   "dimensoes_mm": [
+    100.0,
+    44.0,
+    24.4
+   ]
+  },
+  "02_case_tampa": {
+   "estanque": true,
+   "volume_cm3": 8.07,
+   "massa_petg_g": 10.3,
+   "dimensoes_mm": [
+    80.0,
+    44.0,
+    4.0
+   ]
+  },
+  "03_bandeja_isolante": {
+   "estanque": true,
+   "volume_cm3": 2.46,
+   "massa_petg_g": 3.1,
+   "dimensoes_mm": [
+    67.0,
+    32.0,
+    1.2
+   ]
+  },
+  "04_sensor_base": {
+   "estanque": true,
+   "volume_cm3": 6.21,
+   "massa_petg_g": 7.9,
+   "dimensoes_mm": [
+    54.0,
+    36.0,
+    7.2
+   ]
+  },
+  "05_sensor_tampa": {
+   "estanque": true,
+   "volume_cm3": 1.5,
+   "massa_petg_g": 1.9,
+   "dimensoes_mm": [
+    34.0,
+    29.0,
+    1.6
+   ]
+  },
+  "06_clipe_alca_x4": {
+   "estanque": true,
+   "volume_cm3": 0.46,
+   "massa_petg_g": 0.6,
+   "dimensoes_mm": [
+    11.6,
+    10.5,
+    8.0
+   ]
+  }
+ },
+ "colisoes": [],
+ "folgas_mm": {
+  "antena_gps_ate_tampa": 0.9,
+  "conector_gps_ate_tampa": 0.9,
+  "esp32_ate_placa_gps": 2.0,
+  "bateria_ate_bandeja": 0.3,
+  "usb_esp32_ate_parede": 0.5,
+  "parede_espessura_lados": 5.5,
+  "parede_espessura_pontas": 6.0,
+  "esp32_sobre_pinos_ate_gps": 1.8,
+  "usb_esp32_desloca_mm": 0.2
+ },
+ "dimensoes_case_montada_mm": [
+  104.0,
+  44.0,
+  26.8
+ ]
+}

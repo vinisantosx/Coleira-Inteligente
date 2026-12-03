@@ -10,6 +10,7 @@ import {
   iniciarEncontros, ouvirEncontros, criarEncontro, atualizarEncontro, responder, linkRota, ESTADO_PET, ONDE_FICA, STATUS
 } from './encontros.js';
 import { montarComunidade } from './comunidade-ui.js';
+import { pedirLocalizacao } from './localizacao.js';
 import { FASES_DEMO, planoDemo, passosDemo, casaDemo } from './demo.js';
 import { contar, moverSuave, destacar } from './movimento.js';
 import { registrarServiceWorker, acompanharInstalacao, instalar, corDaBarra } from './pwa.js';
@@ -272,7 +273,9 @@ function renderEstado(e, novo = true) {
   const bpmAntes = $('batimentos').dataset.valor;
   contar($('batimentos'), !e.coleiraNoPet ? '--' : bpm || '...', { ms: 400 });
   if (bpm && bpmAntes && Number(bpmAntes) !== bpm) destacar($('batimentos'), 'tique');
-  $('bpmUnidade').textContent = !e.coleiraNoPet ? 'sem leitura' : bpm ? 'bpm' : 'medindo';
+  $('bpmUnidade').textContent = !e.coleiraNoPet ? 'sem leitura' : bpm ? (e.bpmSimulado ? 'bpm, fictício' : 'bpm') : 'medindo';
+  // sensor de batimentos em troca: a coleira manda um valor fictício (não vale como saúde)
+  if (e.bpmSimulado) { $('bpmNormal').textContent = 'Valor fictício: sensor em troca'; $('bpmNormal').classList.remove('alerta'); }
   $('cartaoBpm').classList.toggle('ativo', bpm > 0);
   if (bpm > 0) $('cartaoBpm').style.setProperty('--batida', (60 / bpm).toFixed(2) + 's');
   if (novo) { historicoBpm.push(bpm || null); if (historicoBpm.length > 60) historicoBpm.shift(); }
@@ -1649,7 +1652,8 @@ function renderSaude() {
   }));
 
   // Início e menu
-  $('bpmNormal').textContent = problema ? `Repouso ${an.statusBpm === 'alto' ? 'acima' : 'abaixo'} do normal dele`
+  $('bpmNormal').textContent = ultimoEstado?.bpmSimulado ? 'Valor fictício: sensor em troca'
+    : problema ? `Repouso ${an.statusBpm === 'alto' ? 'acima' : 'abaixo'} do normal dele`
     : an.aprendendo ? 'Aprendendo o normal dele' : `Normal dele em repouso: ${an.faixa[0]}–${an.faixa[1]} bpm`;
   $('bpmNormal').classList.toggle('alerta', problema);
   $('pontoSaude').hidden = !problema;
@@ -2131,24 +2135,36 @@ function renderPassosPainel(forcar = false) {
   });
 }
 
-// Mapa: usar a localização do celular como casa (bom para o primeiro uso)
-$('btnCasaAqui').addEventListener('click', () => {
-  if (!navigator.geolocation) { mostrarAviso('Este navegador não informa a localização.', null, null, 4000); return; }
+// Mapa: usar a localização do celular como casa (bom para o primeiro uso).
+// Antes do pedido do navegador, um aviso explica para que serve; se o aparelho não
+// conseguir a posição, dá para usar a última posição enviada pela coleira.
+function posicaoDaColeira() {
+  const e = ultimoEstado;
+  return e && e.gpsFix !== false && e.lat && e.lng ? { lat: e.lat, lng: e.lng } : null;
+}
+$('btnCasaAqui').addEventListener('click', async () => {
   const b = $('btnCasaAqui');
   b.disabled = true;
-  navigator.geolocation.getCurrentPosition((p) => {
-    b.disabled = false;
-    const lat = +p.coords.latitude.toFixed(6), lng = +p.coords.longitude.toFixed(6);
-    const a = areaAtual();
-    // no contorno, leva o desenho junto com a casa
-    const pontos = ehPoligono(a) ? a.pontos.map((q) => ({ lat: +(q.lat + lat - a.lat).toFixed(7), lng: +(q.lng + lng - a.lng).toFixed(7) })) : a.pontos;
-    editar(completar({ ...a, lat, lng, ...(pontos ? { pontos } : {}) }));
-    map.setView([lat, lng], 18);
-    mostrarAviso(`Casa marcada onde você está (precisão de ~${Math.round(p.coords.accuracy)} m). Ajuste e salve.`, null, null, 6000);
-  }, (err) => {
-    b.disabled = false;
-    mostrarAviso(err.code === 1 ? 'Permita a localização no navegador para usar este botão.' : 'Não foi possível pegar a localização agora.', null, null, 5000);
-  }, { enableHighAccuracy: true, timeout: 15000 });
+  let pos;
+  try {
+    pos = await pedirLocalizacao({
+      titulo: 'Marcar a casa onde você está',
+      motivo: `O site usa a sua posição só agora, para colocar o centro da área segura de ${nomePet()}. Ela não é guardada em nenhum outro lugar.`,
+      coleira: posicaoDaColeira,
+    });
+  } catch (err) {
+    if (err.message !== 'cancelado') mostrarAviso('Não foi possível pegar a localização: ' + err.message, null, null, 5000);
+    return;
+  } finally { b.disabled = false; }
+  const { lat, lng } = pos;
+  const a = areaAtual();
+  // no contorno, leva o desenho junto com a casa
+  const pontos = ehPoligono(a) ? a.pontos.map((q) => ({ lat: +(q.lat + lat - a.lat).toFixed(7), lng: +(q.lng + lng - a.lng).toFixed(7) })) : a.pontos;
+  editar(completar({ ...a, lat, lng, ...(pontos ? { pontos } : {}) }));
+  map.setView([lat, lng], 18);
+  mostrarAviso(pos.origem === 'coleira'
+    ? 'Casa marcada na posição da coleira. Ajuste e salve.'
+    : `Casa marcada onde você está (precisão de ~${pos.precisao} m). Ajuste e salve.`, null, null, 6000);
 });
 
 // ============================================================ rede do bairro

@@ -1,6 +1,7 @@
 // Página aberta por quem escaneia o QR da coleira.
 // Quem encontrou o pet registra o encontro (localização exata do celular dele,
 // como o pet está, onde ele vai ficar, foto) e conversa com o tutor por aqui.
+import { pedirLocalizacao } from './localizacao.js';
 import { PET_ID } from './firebase-config.js';
 import {
   configurado, abrirFirestore, perfilLocal, adicionarAvistamentoLocal, PERFIL_PADRAO,
@@ -81,14 +82,9 @@ function status(id, texto, tipo = '') {
 }
 
 function pegarLocalizacao() {
-  return new Promise((ok, erro) => {
-    if (!('geolocation' in navigator)) return erro(new Error('Este navegador não informa a localização.'));
-    navigator.geolocation.getCurrentPosition(
-      (p) => ok({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), precisao: Math.round(p.coords.accuracy) }),
-      (e) => erro(new Error(e.code === 1 ? 'Você não permitiu o acesso à localização.' : 'Não consegui obter a localização.')),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-    );
-  });
+  return pedirLocalizacao({ titulo: 'Enviar onde você encontrou o pet', motivo: 'A sua posição vai só para o tutor, para ele saber onde o pet está. Ninguém mais vê.' })
+    .then((p) => ({ lat: p.lat, lng: p.lng, precisao: p.precisao }))
+    .catch((e) => { throw new Error(e.message === 'cancelado' ? 'Você não compartilhou a localização.' : e.message); });
 }
 
 // ---------- foto opcional ----------

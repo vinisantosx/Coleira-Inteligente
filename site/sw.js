@@ -5,7 +5,7 @@
 //   bibliotecas de CDN          cache primeiro (as URLs têm versão fixa, nunca mudam)
 //   blocos do mapa              cópia guardada na hora e atualizada por trás (até 300 blocos)
 //   Firebase (dados, login)     nunca passa por aqui: o próprio SDK guarda os dados offline
-const VERSAO = 'vitalar-v9';
+const VERSAO = 'vitalar-v11';
 const SITE = VERSAO + '-site';
 const LIBS = VERSAO + '-libs';
 const MAPA = VERSAO + '-mapa';
@@ -13,7 +13,7 @@ const MAPA = VERSAO + '-mapa';
 const ESSENCIAIS = [
   './', 'index.html', 'perdido.html', 'bairro.html', 'style.css', 'manifest.webmanifest',
   'script.js', 'perdido.js', 'bairro.js', 'conta.js', 'comunidade.js', 'comunidade-ui.js', 'encontros.js',
-  'perfil-dados.js', 'saude.js', 'area.js', 'demo.js', 'selos.js', 'pet-atual.js', 'pets.js', 'cadastro.js', 'movimento.js', 'ajustes.js', 'pwa.js', 'firebase-config.js', 'qrcode.js', 'politicas.js', 'privacidade.html', 'termos.html',
+  'perfil-dados.js', 'saude.js', 'area.js', 'demo.js', 'selos.js', 'pet-atual.js', 'pets.js', 'cadastro.js', 'movimento.js', 'ajustes.js', 'pwa.js', 'localizacao.js', 'firebase-config.js', 'qrcode.js', 'politicas.js', 'privacidade.html', 'termos.html',
   'icones/icone-192.png', 'icones/icone-512.png', 'icones/apple-touch-icon.png', 'icones/favicon-32.png', 'icones/icone.svg', 'icones/favicon.svg', 'icones/marca.svg'
 ];
 const HOSTS_LIBS = ['unpkg.com', 'www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];

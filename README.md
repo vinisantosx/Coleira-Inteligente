@@ -20,7 +20,7 @@ ESP32 (coleira) ──Wi-Fi──> Firestore <──> Site do tutor (Leaflet)
 
 | Pasta | Conteúdo |
 |---|---|
-| `modelo3d/` | STLs para imprimir, `coleira.py` (modelo paramétrico) e `coleira_montada.glb` (montagem) |
+| `modelo3d/` | Versão coleira: STLs, `coleira.py` e `coleira_montada.glb`. Versão peitoral (protótipo atual): `modelo3d/peitoral/` com `peitoral.py`, STLs em `out/` e visualizador em `visualizador/` |
 | `firmware/coleira_esp32/` | Código da ESP32 (`coleira_esp32.ino`, `provisionamento.h` (Wi-Fi pelo celular e pareamento), `demo.h` (modo demonstração), `telegram.h`, `certificados.h` e o modelo `config.exemplo.h`) |
 | `PILOTO.md` | Plano do piloto com tutores reais: questionário de entrada, métricas e o que coletar no app |
 | `site/` | Painel do tutor (`index.html`, `script.js`), página do QR (`perdido.html`), rede do bairro para vizinhos (`bairro.html`), login (`conta.js`), dados (`perfil-dados.js`, `encontros.js`, `comunidade.js`, `comunidade-ui.js`) e `firestore.rules` |
@@ -261,6 +261,26 @@ Segurança da coleira: ela entra no Firebase com uma conta anônima própria (o 
 
 Como funciona: o núcleo 1 lê o GPS, o MAX30102 e a bateria e controla o LED. O núcleo 0 cuida do Wi-Fi e dos envios. Assim, as requisições HTTPS não atrapalham a leitura dos batimentos.
 
+### Ligações
+
+O protótipo atual é alimentado só pelo USB do notebook, sem bateria. Esquema completo, com as cores de fio sugeridas: abra `firmware/esquema/index.html` no navegador.
+
+| ESP32 | Liga em | Observação |
+|---|---|---|
+| micro-USB | porta USB do notebook | alimenta tudo e grava o firmware (cabo de dados, sem hub) |
+| 3V3 | GPS VCC e MAX30102 VIN | 3,3 V para os dois módulos |
+| GND | GPS GND, MAX30102 GND e LED (−) | todos os GND juntos |
+| GPIO16 (RX2) | GPS TX | cruzado: TX de um no RX do outro |
+| GPIO17 (TX2) | GPS RX | |
+| GPIO21 (SDA) | MAX30102 SDA | pelo cabo de 4 vias até a cápsula |
+| GPIO22 (SCL) | MAX30102 SCL | pelo cabo de 4 vias até a cápsula |
+| GPIO25 | resistor 220 Ω → LED (+) | LED (−) no GND |
+| GPIO34 e VIN | nada | ficam livres sem bateria |
+
+**No `config.h`, descomente `#define ALIMENTACAO_USB`.** Sem bateria, o pino 34 fica solto e daria leituras aleatórias, com alertas falsos de bateria baixa. Com essa linha, a placa não lê a bateria e o app mostra "USB". No modo demonstração (`MODO_DEMO`) isso já vem ligado.
+
+Se um dia usar bateria, entram o TP4056 (LiPo em B+/B−), uma chave entre OUT+ e o VIN e um divisor 100 kΩ/100 kΩ no pino 34, e a linha `ALIMENTACAO_USB` sai do `config.h`. Nessa versão, nunca ligue o USB da ESP32 com a chave ligada: o USB carregaria a LiPo pelo VIN sem controle de carga.
+
 **LED:** pisca devagar (1 s aceso, 1 s apagado) = rede de configuração aberta; duas piscadas a cada 2 s = conectada, falta parear; pisca-pisca duplo sem parar = modo pet perdido; rápido = fora da área.
 
 ### Quanto a coleira grava (cota do Firebase)
@@ -316,6 +336,22 @@ Sem `MODO_DEMO` nada disso é compilado: uma coleira de uso real nunca aceita po
 **Roteiro de 3 minutos:** (1) app com a área desenhada em volta do evento; (2) o visitante põe o dedo no sensor e vê o batimento; (3) *Sair da área*: alerta no app e no Telegram, LED piscando rápido; (4) ativar o modo perdido e mostrar a página do QR no celular do visitante; (5) *Voltar para casa*: o alerta se encerra.
 
 ## 4. Impressão e montagem
+
+### Versão peitoral (protótipo atual)
+
+A eletrônica vai numa case de 104 × 44 × 27 mm presa no **dorso do peitoral**, atrás da argola D: o GPS fica virado para o céu e o puxão da guia não bate na case. O MAX30102 vai numa cápsula por dentro do peitoral, encostado no peito, ligado por um cabo de 4 vias preso na borda das alças com 4 clipes.
+
+- **Arquivos para imprimir:** `modelo3d/peitoral/out/` (6 STLs, já na posição de impressão; imprima 4 clipes). Medidas de cada peça em `modelo3d/peitoral/MEDIDAS.md`.
+- **Já fatiado para a Ender 3 V2** (bico 0,4 mm, perfil oficial da Creality no PrusaSlicer): `modelo3d/peitoral/gcode/`. `00_mesa_completa.gcode` imprime tudo de uma vez (6 h 21 min, 59,8 g de PETG); os outros reimprimem uma peça só. PETG a 240 °C, mesa a 70 °C, 0,2 mm, 4 perímetros, 25% giroide, borda de 3 mm, sem suporte. Copie para o microSD. O perfil usado está em `gcode/perfil_ender3v2_petg.ini`.
+- **Onde cada peça encaixa:** `out/montagem.3mf` (tudo no lugar) e `out/montagem_explodida.3mf` (camadas afastadas), com as peças, os componentes, parafusos, velcro e cabo, cada um com nome. Abrem no Cura, no PrusaSlicer e no Visualizador 3D do Windows.
+- **Logo e nome:** a logo do Vitalar fica gravada na tampa (22 × 27 mm, 0,6 mm de fundo), ao lado do LED, e o nome "Vitalar" vai gravado na lateral esquerda da base. Dá para pintar o fundo da gravação com caneta permanente.
+- **Novidades em relação à versão coleira:** abertura para a USB da ESP32 (gravar o firmware e ligar no notebook no modo demonstração), saída do cabo pela lateral com alívio de tensão por abraçadeira, aba de vedação nos lados longos da tampa, logo gravada na tampa com uma seta apontando para a cabeça do pet e clipe em U que serve em alça de qualquer largura.
+- **Fixação:** tira de velcro de 20 a 25 mm pelas abas da case, por baixo da fita do peitoral que corre no dorso; outra tira pelas abas da cápsula, em volta da parte do peito.
+- **Antes de imprimir:** a ESP32 e o GPS precisam estar **sem barra de pinos** (fios soldados direto); a bateria 803040 deve ter até 8,3 mm; o clipe aperta fitas de 2 mm (`ALCA_E`).
+- **Visualizador:** abra `modelo3d/peitoral/visualizador/index.html` pelo Live Server para ver o conjunto no peitoral e a case aberta em camadas.
+- **Mudar medidas:** edite o topo de `modelo3d/peitoral/peitoral.py` e rode `pip install manifold3d trimesh numpy` e `python peitoral.py`. Ele gera os STLs de novo e grava a checagem de colisões em `out/checagem.json`.
+
+### Versão coleira (anterior)
 
 Veja o visualizador 3D (lista de materiais, ligações e passo a passo). Resumo: PETG, camada de 0,2 mm, 4 perímetros, 25% de preenchimento, sem suporte. Imprima 4 clipes de cabo.
 Para mudar medidas (fita mais larga, outra bateria), edite os parâmetros no topo de `modelo3d/coleira.py` e rode `pip install manifold3d trimesh` e depois `python coleira.py`.

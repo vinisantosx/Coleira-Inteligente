@@ -134,8 +134,12 @@ void enviarStatus(const String &chatId) {
   if (e.emPasseio) m += "🐕 Em passeio (alertas de saída pausados)\n";
   m += String(e.dentroArea ? "🏠 Dentro" : e.emPasseio ? "🐕 Fora" : "🚨 FORA") + " da área segura (" + String((int)e.distancia) + " m de casa)\n";
   m += String(e.coleiraNoPet ? "✅ Coleira no pet" : "⚠️ Coleira REMOVIDA") + "\n";
+#ifdef BPM_SIMULADO
+  m += "❤️ Batimentos: " + (e.coleiraNoPet && e.bpm ? String(e.bpm) + " bpm (fictício, sensor em troca)" : String("sem leitura")) + "\n";
+#else
   m += "❤️ Batimentos: " + (e.coleiraNoPet && e.bpm ? String(e.bpm) + " bpm" : String("sem leitura")) + "\n";
-  m += "🔋 Bateria: " + String(e.bateriaPct) + "%\n";
+#endif
+  m += "🔋 Bateria: " + (e.usb ? String("USB") : String(e.bateriaPct) + "%") + "\n";
   m += "🛰️ GPS: " + String(e.gpsFix ? "com sinal" : "sem sinal") + " · " + String(e.satelites) + " satélites\n";
   m += "📶 Wi-Fi: " + String(WiFi.RSSI()) + " dBm · ligada há " + tempoDesde(millis());
   bot.sendMessage(chatId, m, "");

@@ -1,5 +1,6 @@
 // Rede de alerta do bairro: interface. Usada no painel do tutor (index.html)
 // e na página aberta para vizinhos sem coleira (bairro.html).
+import { pedirLocalizacao } from './localizacao.js';
 import {
   iniciarComunidade, emSimulacao, lerVizinho, salvarVizinho, sairDaRede, ouvirAlertasPerto, ouvirAjudantes,
   estouProcurando, enviarAvistamento, denunciar, ouvirMeuAlerta, ouvirAvistamentos, publicarAlerta, encerrarAlerta,
@@ -21,13 +22,9 @@ const quando = (d) => {
 };
 const linkRota = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
 function pegarLocal() {
-  return new Promise((ok, erro) => {
-    if (!('geolocation' in navigator)) return erro(new Error('Este navegador não informa a localização.'));
-    navigator.geolocation.getCurrentPosition(
-      (p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude, precisao: p.coords.accuracy }),
-      (e) => erro(new Error(e.code === 1 ? 'Você não permitiu o acesso à localização.' : 'Não consegui obter a localização.')),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
-  });
+  return pedirLocalizacao({ titulo: 'Usar a sua localização', motivo: 'Guardamos só uma área aproximada (cerca de 1 km), nunca o seu endereço.' })
+    .then((p) => ({ lat: p.lat, lng: p.lng, precisao: p.precisao }))
+    .catch((e) => { throw new Error(e.message === 'cancelado' ? 'Você não compartilhou a localização.' : e.message); });
 }
 
 const MOLDE = `

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case Vitalar no peitoral</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: manual de montagem de kit, direto e preciso
+   IDEA: a folha de instruções que vem na caixa do kit, com a peça explodida no centro
+   PICTURE: o modelo 3D vivo, no peitoral ou aberto em camadas
+   COLOUR and TYPE: verde Vitalar escuro de fundo, papel branco, lima como destaque; Archivo
+   LAYOUT: faixa verde com título e números, visualizador grande, depois tabelas e passos */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f6f4,#0f1813);--papel:light-dark(#ffffff,#16231c);--ink:light-dark(#1b2a22,#e6efe9);
+--suave:light-dark(#566a60,#a4b6ac);--linha:light-dark(#d6e1da,#2a3b32);--verde:#1f4d36;--verde2:#2e7d57;--lima:#cfe03a;
+--palco:light-dark(#e8efea,#0b120e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--verde);color:#f2f7f3}
+h1{font-size:clamp(30px,4.2vw,46px);line-height:1.05;margin:0 0 14px;font-weight:800;text-wrap:balance;max-width:24ch}
+.topo{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px 48px;align-items:end}
+@media(max-width:860px){.topo{grid-template-columns:1fr}}
+header p{margin:0;max-width:62ch;color:#cfe0d6;font-size:17px}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 28px}
+.nums div{display:flex;flex-direction:column}
+.nums b{font-size:clamp(20px,2.1vw,26px);font-weight:700;color:var(--lima);white-space:nowrap}
+.nums span{font-size:14px;color:#cfe0d6}
+.palco{background:var(--verde);padding:0 max(5vw,16px) clamp(24px,3vw,40px)}
+.viewer{position:relative;max-width:1240px;margin:0 auto;height:clamp(380px,62vh,640px);background:var(--palco);border-radius:14px;overflow:hidden}
+.viewer canvas{display:block;width:100%;height:100%;touch-action:none}
+.ctl{position:absolute;left:12px;right:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
+.ctl>*{pointer-events:auto}
+.seg{display:flex;background:var(--papel);border-radius:10px;padding:3px;box-shadow:0 1px 3px #0002}
+.seg button{border:0;background:none;font:600 15px Archivo,sans-serif;color:var(--ink);padding:0 14px;min-height:40px;border-radius:8px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--verde2);color:#fff}
+.chip{background:var(--papel);border-radius:10px;padding:4px 12px;min-height:46px;display:flex;align-items:center;gap:10px;font-size:15px;box-shadow:0 1px 3px #0002}
+.chip input[type=range]{width:130px;accent-color:var(--verde2)}
+.chip input[type=checkbox]{width:20px;height:20px;accent-color:var(--verde2)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--lima);outline-offset:2px}
+.dica{position:absolute;pointer-events:none;background:var(--papel);color:var(--ink);padding:6px 10px;border-radius:8px;font-size:14px;box-shadow:0 2px 8px #0003;display:none;max-width:240px}
+.dica b{display:block}
+.status{position:absolute;inset:0;display:grid;place-items:center;color:var(--suave);font-size:15px}
+.rodape-v{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--suave)}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.1;margin:0 0 14px;font-weight:700}
+h3{font-size:18px;margin:22px 0 8px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:28px 48px}
+p,li{max-width:70ch}
+.cartao{background:var(--papel);border:1px solid var(--linha);border-radius:12px;padding:18px 20px}
+table{width:100%;border-collapse:collapse;font-size:15px;background:var(--papel)}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--linha);vertical-align:top}
+th{font-weight:600;color:var(--suave);font-size:14px}
+td.n{text-align:right;white-space:nowrap}
+.nw{white-space:nowrap}
+ol.passos{padding-left:1.4em;margin:0}
+ol.passos li{margin:0 0 12px;padding-left:4px}
+ol.passos b{display:block}
+.medidas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px}
+.medidas .cartao h4{margin:0 0 2px;font-size:16px}.medidas .cartao p{margin:0 0 8px;color:var(--suave);font-size:14px}
+.medidas table{font-size:14px}.medidas td:first-child{color:var(--suave);width:44%}
+.aviso{border-left:4px solid var(--lima);padding:4px 0 4px 14px}
+code{font-size:14px;background:var(--palco);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}
+footer{color:var(--suave);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--linha)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--suave)}.stack td:empty{display:none}.chip input[type=range]{width:90px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band" style="padding-bottom:28px"><div class="wrap">
+  <div class="topo"><div>
+  <h1>A eletrônica do Vitalar cabe numa case de 10 cm presa no dorso do peitoral</h1>
+  <p>Case principal no dorso, atrás da argola da guia, com a antena do GPS virada para o céu. No protótipo atual ela é alimentada pelo USB do notebook, sem bateria, e um sensor ultrassônico na bancada faz o papel do sensor de batimentos até o MAX30102 novo chegar.</p>
+  </div>
+  <div class="nums">
+    <div><b>104 × 44 × 27 mm</b><span>case montada, com as abas</span></div>
+    <div><b>59,8 g</b><span>de PETG, todas as peças fatiadas</span></div>
+    <div><b>6 h 21 min</b><span>todas as peças numa mesa da Ender 3 V2</span></div>
+    <div><b>0 colisões</b><span>entre componentes e carcaça no modelo</span></div>
+  </div>
+</div></div></header>
+
+<div class="palco">
+  <div class="viewer" id="viewer">
+    <div class="status" id="status">Carregando o modelo 3D…</div>
+    <div class="ctl">
+      <div class="seg" role="group" aria-label="Vista">
+        <button id="vDentro" aria-pressed="true">Montagem atual</button>
+        <button id="vFinal" aria-pressed="false">Versão final</button>
+        <button id="vPeitoral" aria-pressed="false">No peitoral</button>
+      </div>
+      <label class="chip" id="cExplode" hidden>Separar camadas <input type="range" id="explode" min="0" max="1" step="0.01" value="0.6"></label>
+      <label class="chip" id="cTampa" hidden><input type="checkbox" id="semTampa"> Esconder tampa e antena</label>
+      <label class="chip" id="cGps" hidden><input type="checkbox" id="semGps"> Esconder GPS</label>
+    </div>
+    <div class="dica" id="dica"></div>
+    <div class="rodape-v">Arraste para girar, role para aproximar. Passe o mouse ou toque num fio ou numa peça para ver o nome e a ligação.</div>
+  </div>
+</div>
+
+<section class="band" style="padding-bottom:0"><div class="wrap">
+  <h2>Fios da montagem atual</h2>
+  <p>A ESP32 veio com a barra de pinos soldada para baixo, então ela fica em pé sobre os próprios pinos, em cima da bandeja (que isola). Os fios do HC-SR04 e o R2 são soldados na lateral dos pinos, por baixo da placa; os do GPS e do LED, na ponta dos pinos que sobra por cima. As cores são as do esquema de ligações.</p>
+  <table class="stack">
+    <thead><tr><th>Fio</th><th>De</th><th>Para</th><th>Por onde passa</th></tr></thead>
+    <tbody id="tFios"></tbody>
+  </table>
+  <p class="aviso">O R1 (1 kΩ) fica fora da case, no fio do ECHO, logo antes do furo: dentro não há espaço para ele no vão de 2 mm por onde os fios sobem. O R2 (2 kΩ, de 1/8 W) vai por baixo da placa, soldado de pino a pino entre o GPIO27 e o GND.</p>
+</div></section>
+
+<section class="band"><div class="wrap grid2">
+  <div>
+    <h2>Onde cada parte fica no peitoral, na versão final</h2>
+    <p><b>Case no dorso, atrás da argola D.</b> O dorso é o lugar do corpo que mais fica virado para o céu, então o GPS pega mais satélites do que pegaria embaixo do pescoço. Atrás da argola, o puxão da guia não bate na case. A logo do Vitalar fica gravada na tampa, virada para cima, e o nome vai gravado na lateral esquerda. A seta ao lado da logo aponta para a cabeça do pet.</p>
+    <p><b>Sensor por dentro, no peito.</b> A cápsula do MAX30102 vai no forro da parte do peito, com a janela encostada na pele, onde o pelo costuma ser mais fino e o peitoral faz pressão.</p>
+    <p><b>Cabo pelo lado esquerdo.</b> Sai pela lateral da case, desce junto à alça de trás e é preso por quatro clipes que mordem a borda da fita. Eles servem em alças de qualquer largura.</p>
+  </div>
+  <div class="cartao">
+    <h3 style="margin-top:0">Como prender</h3>
+    <ol class="passos">
+      <li><b>Case:</b> passe uma tira de velcro de 20 a 25 mm por uma aba, por baixo da fita do peitoral que corre no dorso (a que segura a argola) e pela outra aba. Se a fita do seu peitoral não passar por baixo, costure dois passadores de fita no colete, a 9 cm um do outro.</li>
+      <li><b>Sensor:</b> outra tira de velcro pelas abas da cápsula, envolvendo a parte do peito do peitoral, com a janela para dentro.</li>
+      <li><b>Ajuste:</b> o peitoral deve deixar passar dois dedos. Mais apertado incomoda o pet; mais solto faz o sensor perder o contato.</li>
+    </ol>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Peças, medidas e impressão na Ender 3 V2</h2>
+  <p>Fatiado no PrusaSlicer com o perfil oficial da Creality para a Ender 3 V2 (bico 0,4 mm): PETG a 240 °C, mesa a 70 °C, camada de 0,2 mm, 4 perímetros, 25% de preenchimento giroide, borda de 3 mm e <b>sem suporte</b>. As peças já saem na posição de impressão.</p>
+  <table class="stack">
+    <thead><tr><th>Peça</th><th>Qtd.</th><th>Tamanho na mesa (mm)</th><th>Tempo</th><th>Filamento</th><th>G-code</th></tr></thead>
+    <tbody id="tPecas"></tbody>
+  </table>
+  <p class="aviso">Para imprimir tudo de uma vez, use <code>00_mesa_completa.gcode</code> (6 h 21 min, 59,8 g). Os arquivos separados servem para reimprimir uma peça. Copie o <code>.gcode</code> para o cartão microSD e escolha em Print na tela da impressora.</p>
+  <h3>Onde cada peça encaixa</h3>
+  <p>Abra <code>montagem.3mf</code> (montagem atual, tudo no lugar) ou <code>montagem_explodida.3mf</code> (camadas afastadas) no Cura, no PrusaSlicer ou no Visualizador 3D do Windows. A versão final, com bateria e MAX30102, está em <code>montagem_versao_final.3mf</code>. Cada peça e cada componente vem com o nome e o número desta tabela.</p>
+  <h3>Medidas de cada peça</h3>
+  <div class="medidas" id="medidas"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Componentes da montagem atual</h2>
+  <table class="stack">
+    <thead><tr><th>Componente</th><th>Medida usada</th><th>Posição na case</th></tr></thead>
+    <tbody id="tComp"></tbody>
+  </table>
+  <h3>Também precisa</h3>
+  <p>4 parafusos M2 × 8 auto-atarraxantes, fita dupla-face fina e de espuma de 1 e 2 mm, 1 abraçadeira de 2,5 mm, cabo de 4 vias de até 3,6 mm, termorretrátil, resistores de 220 Ω (LED), 1 kΩ e 2 kΩ (divisor do ECHO), cabo USB de dados e 1 tira de velcro de 20 a 25 mm.</p>
+  <p>Na versão final entram a bateria LiPo 803040, o carregador TP4056, a chave e o MAX30102 na cápsula, e saem os resistores do divisor e o HC-SR04. Veja "Versão final" no visualizador.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap grid2">
+  <div>
+    <h2>Montagem, de baixo para cima</h2>
+    <ol class="passos" id="passos"></ol>
+  </div>
+  <div>
+    <h2>Antes de imprimir, confira</h2>
+    <div class="cartao">
+      <ol class="passos">
+        <li><b>Barra de pinos da ESP32 e do GPS.</b> A case conta com as placas <i>sem</i> barra de pinos, com os fios soldados direto. Com os pinos, a ESP32 não cabe.</li>
+        <li><b>Pinos da ESP32.</b> Se a placa veio com a barra de pinos soldada para baixo, ela fica em pé sobre os pinos, com a bandeja direto no piso. Meça os pinos: perto de 8,5 mm abaixo da placa deixa a USB alinhada com a abertura.</li>
+        <li><b>Espessura da fita do peitoral.</b> O clipe aperta fitas de 2 mm. Se a sua for mais fina ou grossa, mude <code>ALCA_E</code>.</li>
+        <li><b>Porte do pet.</b> Com os componentes, o conjunto fica em torno de 120 g: bom para cães médios e grandes. Para pets pequenos, troque para ESP32-C3 SuperMini e bateria menor.</li>
+      </ol>
+      <p style="margin-bottom:0">Todas as medidas ficam no topo de <code>modelo3d/peitoral/peitoral.py</code>. Depois de mudar, rode <code>python peitoral.py</code>: ele gera os STL de novo e refaz a checagem de colisões.</p>
+    </div>
+    <h3>Limites desta versão</h3>
+    <p>Aguenta respingos e chuva fraca pela aba de vedação da tampa, mas não é à prova d'água: não deixe o pet nadar com ela. O Wi-Fi da ESP32 fica sob a placa do GPS, o que reduz um pouco o alcance; teste a coleira no ponto mais distante da área segura.</p>
+  </div>
+</div></section>
+
+<footer class="band" style="padding-top:0"><div class="wrap">Modelo gerado por <code>peitoral.py</code> (manifold3d). Tempos e filamento calculados pelo PrusaSlicer 2.7 no perfil da Ender 3 V2.</div></footer>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script>
+{
+const COMP=[
+ ['ESP32 DevKit V1 (30 pinos)','52 × 28,5 mm, com a barra de pinos para baixo','em pé sobre os pinos, em cima da bandeja; a USB encosta na abertura da frente'],
+ ['GPS NEO-6M (GY-GPS6MV2)','36 × 24,5 mm','acima da ESP32, do lado de trás, sobre calço de espuma de 1,8 mm'],
+ ['Antena cerâmica do GPS','25 × 25 × 4 mm','colada sob a tampa, lado cerâmico para cima, na direção da cabeça'],
+ ['LED 5 mm','5 mm','no furo da tampa, entre o QR e a logo'],
+ ['Bandeja isolante','impressa','direto no piso: os pinos da ESP32 apoiam nela'],
+ ['R1 e R2','1 kΩ e 2 kΩ (1/8 W)','R1 no fio do ECHO, fora da case; R2 por baixo da ESP32, entre o 27 e o GND'],
+ ['HC-SR04 (provisório)','45 × 20 × 15 mm','fora da case, na bancada, pelo cabo de 4 vias da saída lateral'],
+ ['Cabo USB de dados','micro-USB','da abertura da frente até o notebook']];
+const PASSOS=[
+ ['Meça os pinos','Do fundo da placa à ponta dos pinos, por baixo: o esperado é perto de 8,5 mm. Com menos, ponha fita dupla-face espessa sob a bandeja até somar 9,5 mm.'],
+ ['Fios por baixo','Com a ESP32 na mão, solde os 4 fios do HC-SR04 na lateral dos pinos 26, 27, GND (lado do furo) e VIN, logo abaixo da barrinha de plástico, e o R2 entre o 27 e o GND. Termorretrátil em cada um.'],
+ ['Fios por cima','Solde na ponta dos pinos que sobra por cima: GPS em 17, 16, GND (lado oposto) e 3V3; LED em 25 e GND (lado do furo). Deixe 6 a 8 cm de folga.'],
+ ['R1 e cabo','Solde o R1 no fio do ECHO, antes do furo, e cubra com termorretrátil. Passe o cabo pelo furo lateral.'],
+ ['Bandeja','Coloque a bandeja direto no piso (sem a espuma).'],
+ ['ESP32','Apoie a ESP32 em pé sobre os pinos, com a USB na abertura da frente. Teste o cabo USB.'],
+ ['GPS','Calço de espuma de 1,8 mm sobre a blindagem da ESP32 e a placa do GPS por cima, do lado de trás.'],
+ ['Teste antes de fechar','Ligue no notebook e confira no Monitor Serial a distância do HC-SR04 e as 3 piscadas do LED.'],
+ ['Tampa','Cole a antena sob a tampa com espuma de 1 mm, lado cerâmico para cima, encaixe o LED e feche com 4 parafusos M2 × 8.']];
+const FIOS_T=[
+ ['#7F77DD','TRIG','HC-SR04','GPIO26, por baixo','entra pelo furo lateral, já na altura do vão sob a placa, e solda na lateral do pino'],
+ ['#378ADD','ECHO','HC-SR04 (passa pelo R1 antes do furo)','GPIO27, por baixo','mesmo caminho, lateral do pino'],
+ ['#3C3C3A','GND do HC-SR04','HC-SR04','GND do lado do furo, por baixo','corre por fora da fileira de pinos até perto da USB'],
+ ['#E24B4A','VCC do HC-SR04','HC-SR04','VIN, por baixo','corre por fora da fileira de pinos até o último pino'],
+ ['#3C3C3A','R2 2 kΩ (1/8 W)','GPIO27','GND do lado do furo','por baixo, de pino a pino, por fora da fileira'],
+ ['#E24B4A','VCC do GPS','GPS','3V3, ponta de cima','desce na borda do GPS, corre no vão da parede oposta e solda na ponta do pino'],
+ ['#1D9E75','RX do GPS','GPS','GPIO17, ponta de cima','mesmo vão'],
+ ['#BA7517','TX do GPS','GPS','GPIO16, ponta de cima','mesmo vão'],
+ ['#3C3C3A','GND do GPS','GPS','GND do lado oposto, ponta de cima','mesmo vão'],
+ ['#D85A30','LED (+)','LED, pelo resistor de 220 Ω','GPIO25, ponta de cima','desce entre o GPS e a antena'],
+ ['#3C3C3A','LED (−)','LED','GND do lado do furo, ponta de cima','desce entre o GPS e a antena; não precisa mais de emenda']];
+document.getElementById('tFios').innerHTML=FIOS_T.map(r=>`<tr><td><span style="display:inline-flex;align-items:center;gap:8px;white-space:nowrap"><i style="width:14px;height:14px;border-radius:50%;display:inline-block;background:${r[0]}"></i><b>${r[1]}</b></span></td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('tComp').innerHTML=COMP.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
+document.getElementById('passos').innerHTML=PASSOS.map(p=>`<li><b>${esc(p[0])}</b>${esc(p[1])}</li>`).join('');
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+const NOMES={case_base:['Case: base','o corpo, com as abas da tira'],case_tampa:['Case: tampa','LED, rebaixo do QR e seta para a cabeça'],etiqueta_qr:['Adesivo QR','22 × 22 mm'],
+ bateria:['Bateria LiPo','803040, 1000 mAh'],carregador_placa:['Carregador TP4056',''],carregador_usb:['USB-C do carregador','recarga pela lateral'],chave:['Chave liga/desliga',''],
+ bandeja:['Bandeja isolante','separa a bateria da ESP32'],esp32_placa:['ESP32 DevKit',''],esp32_modulo:['Módulo ESP32','Wi-Fi'],esp32_usb:['USB da ESP32','gravar e ligar no notebook'],
+ gps_placa:['GPS NEO-6M',''],gps_modulo:['Receptor do GPS',''],gps_antena:['Antena do GPS','virada para o céu'],led:['LED de estado',''],
+ sensor_base:['Cápsula do sensor','janela encosta na pele'],sensor_tampa:['Tampa da cápsula',''],max30102_placa:['MAX30102','batimentos'],max30102_ci:['Sensor óptico',''],
+ sensor:['Cápsula do sensor','por dentro, no peito'],pet:['Pet',''],peitoral:['Peitoral',''],alcas:['Alças do peitoral',''],tira_velcro:['Tira de velcro','prende a case'],argola_d:['Argola D','onde vai a guia'],cabo:['Cabo do sensor','4 vias'],
+ clipe_0:['Clipe de alça',''],clipe_1:['Clipe de alça',''],clipe_2:['Clipe de alça',''],clipe_3:['Clipe de alça','']};
+// altura de cada peça na vista explodida (mm, no eixo para cima do modelo)
+const SOBE={},NOMESM={dentro:{},final:{}};NOMES.logo=['Logo gravada','na tampa, virada para cima'];
+const TAMPA=['p2_case_tampa','p2_logo','qr','m_parafusos_case','c3_antena'];
+const GPSP=['c2_gps','c2_gps_modulo'];
+const FIOS=n=>n.startsWith('f_')||n==='r2'||n==='led_res';
+let primeira=true;
+
+const box=document.getElementById('viewer'),st=document.getElementById('status'),dica=document.getElementById('dica');
+const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setPixelRatio(Math.min(devicePixelRatio,2));box.prepend(r.domElement);
+const cena=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(35,1,1,5000);
+const ctl=new OrbitControls(cam,r.domElement);ctl.enableDamping=true;
+cena.add(new THREE.HemisphereLight(0xffffff,0x8a9a90,1.6));
+const sol=new THREE.DirectionalLight(0xffffff,1.6);sol.position.set(300,500,400);cena.add(sol);
+const sol2=new THREE.DirectionalLight(0xffffff,0.5);sol2.position.set(-300,200,-300);cena.add(sol2);
+
+const modelos={},base={};let atual=null;
+const loader=new GLTFLoader();
+// o modelo vem como glTF em JSON com a geometria em base64; monta um GLB na memória
+// para não precisar ler um endereço data: (bloqueado pela política de segurança da página)
+async function glb(url){
+  const j=await (await fetch(url)).json();
+  const b64=j.buffers[0].uri.split(',')[1],bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+  delete j.buffers[0].uri;
+  const js=new TextEncoder().encode(JSON.stringify(j)),jl=Math.ceil(js.length/4)*4,bl=Math.ceil(bin.length/4)*4;
+  const buf=new ArrayBuffer(28+jl+bl),dv=new DataView(buf),u=new Uint8Array(buf);
+  dv.setUint32(0,0x46546C67,true);dv.setUint32(4,2,true);dv.setUint32(8,buf.byteLength,true);
+  dv.setUint32(12,jl,true);dv.setUint32(16,0x4E4F534A,true);u.fill(0x20,20,20+jl);u.set(js,20);
+  const o=20+jl;dv.setUint32(o,bl,true);dv.setUint32(o+4,0x004E4942,true);u.set(bin,o+8);
+  return buf;
+}
+async function carrega(nome,url){const dados=await glb(url);return new Promise((ok,erro)=>loader.parse(dados,'',g=>{
+  const raiz=g.scene;raiz.rotation.x=-Math.PI/2;
+  raiz.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();const temCor=!!o.geometry.attributes.color,c=o.material.color?o.material.color.clone():new THREE.Color(0x999999);
+    o.material=new THREE.MeshStandardMaterial({vertexColors:temCor,color:temCor?0xffffff:c,roughness:.62,metalness:.04,flatShading:!o.name.startsWith('pet')});
+    if(o.name.startsWith('pet')){o.material.transparent=true;o.material.opacity=.92}
+    base[nome+o.name]=o.position.clone();}});
+  modelos[nome]=raiz;ok(raiz)},erro))}
+
+function enquadra(obj,dir){const b=new THREE.Box3().setFromObject(obj),c=b.getCenter(new THREE.Vector3()),t=b.getSize(new THREE.Vector3()).length();
+  ctl.target.copy(c);cam.position.copy(c).add(dir.clone().normalize().multiplyScalar(t*1.3));cam.near=t/100;cam.far=t*20;cam.updateProjectionMatrix();ctl.update()}
+
+function mostra(nome){
+  for(const k in modelos)modelos[k].visible=k===nome;atual=nome;
+  for(const [id,v] of [['vPeitoral','peitoral'],['vDentro','dentro'],['vFinal','final']])document.getElementById(id).setAttribute('aria-pressed',nome===v);
+  const aberto=nome!=='peitoral';
+  document.getElementById('cExplode').hidden=document.getElementById('cTampa').hidden=document.getElementById('cGps').hidden=!aberto;
+  if(aberto){
+    if(nome==='dentro'&&primeira){primeira=false;document.getElementById('explode').value='0';document.getElementById('semTampa').checked=true}
+    aplica();
+    let alvo=modelos[nome];if(nome==='dentro')modelos[nome].traverse(o=>{if(o.name==='p1_case_base')alvo=o});
+    enquadra(alvo,nome==='dentro'?new THREE.Vector3(.12,1.9,.22):new THREE.Vector3(1.1,.9,1.4))}
+  else enquadra(modelos.peitoral,new THREE.Vector3(.7,.75,1.6));
+}
+function aplica(){if(atual==='peitoral')return;const m=modelos[atual];if(!m)return;const f=+document.getElementById('explode').value,sem=document.getElementById('semTampa').checked;
+  m.traverse(o=>{if(!o.isMesh)return;const p=base[atual+o.name];if(!p)return;o.position.copy(p);const v=SOBE[o.name];if(v){o.position.x+=v[0]*f;o.position.y+=v[1]*f;o.position.z+=v[2]*f}
+    if(TAMPA.includes(o.name))o.visible=!sem;
+    if(FIOS(o.name))o.visible=f<0.02;
+    if(GPSP.includes(o.name))o.visible=!document.getElementById('semGps').checked})}
+
+function txt(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const br=n=>String(n).replace('.',',');
+function preenche(med,fat){
+  const g=Object.fromEntries(fat.map(x=>[x.arquivo.replace('.gcode',''),x]));
+  document.getElementById('tPecas').innerHTML=med.map(m=>{const q=m.arquivo.includes('x4')?4:1,f=g[m.arquivo]||{};
+    return `<tr><td><b>${txt(m.nome)}</b><br><code>${txt(m.arquivo)}.stl</code></td><td class="n">${q}</td><td class="nw">${m.caixa.map(br).join(' × ')}</td><td class="nw">${txt((f.tempo||'').replace(/ \d+s$/,''))}</td><td class="nw">${f.gramas?br(f.gramas.toFixed(1))+' g':''}</td><td><code>${txt(f.arquivo||'')}</code></td></tr>`}).join('');
+  document.getElementById('medidas').innerHTML=med.map(m=>`<div class="cartao"><h4>${txt(m.nome)}</h4><p>${m.caixa.map(br).join(' × ')} mm na mesa (largura × profundidade × altura)</p><table><tbody>${m.itens.map(i=>`<tr><td>${txt(i[0])}</td><td>${txt(i[1])}</td></tr>`).join('')}</tbody></table></div>`).join('');
+}
+function tamanho(){const w=box.clientWidth,h=box.clientHeight;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(tamanho);ro.observe(box);
+
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();
+function aponta(e){if(!atual)return;const b=r.domElement.getBoundingClientRect();ptr.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);
+  ray.setFromCamera(ptr,cam);const hit=ray.intersectObject(modelos[atual],true).find(h=>h.object.visible);
+  if(!hit){dica.style.display='none';return}
+  const n=(NOMESM[atual]||{})[hit.object.name]||NOMES[hit.object.name]||[hit.object.name,''];dica.innerHTML='';const t=document.createElement('b');t.textContent=n[0];dica.append(t);if(n[1])dica.append(document.createTextNode(n[1]));
+  dica.style.display='block';dica.style.left=Math.min(e.clientX-b.left+14,b.width-250)+'px';dica.style.top=(e.clientY-b.top+14)+'px'}
+r.domElement.addEventListener('pointermove',aponta);r.domElement.addEventListener('pointerdown',aponta);
+r.domElement.addEventListener('pointerleave',()=>dica.style.display='none');
+
+document.getElementById('vPeitoral').onclick=()=>mostra('peitoral');
+document.getElementById('vDentro').onclick=()=>mostra('dentro');
+document.getElementById('vFinal').onclick=()=>mostra('final');
+document.getElementById('explode').oninput=aplica;document.getElementById('semTampa').onchange=aplica;document.getElementById('semGps').onchange=aplica;
+
+try{
+  const [leg,legF,med,fat]=await Promise.all(['montagem_legenda.json','montagem_versao_final_legenda.json','medidas.json','fatiamento.json'].map(u=>fetch(u).then(r=>r.json())));
+  for(const [k,lista] of [['dentro',leg],['final',legF]])for(const l of lista){SOBE[l.id]=l.sobe;NOMESM[k][l.id]=[l.nome,/^\d$/.test(l.num)?`peça ${l.num} da tabela`:'']}
+  preenche(med,fat);
+  await Promise.all([carrega('peitoral','peitoral_montado.gltf.json'),carrega('dentro','montagem.gltf.json'),carrega('final','montagem_versao_final.gltf.json')]);
+  cena.add(modelos.peitoral,modelos.dentro,modelos.final);st.remove();tamanho();
+  mostra(location.hash==='#no-peitoral'?'peitoral':location.hash==='#versao-final'?'final':'dentro');
+}catch(e){console.error(e);st.textContent='Não foi possível carregar o modelo 3D. Recarregue a página.'}
+r.setAnimationLoop(()=>{ctl.update();r.render(cena,cam)});
+</script>
+</body>
+</html>

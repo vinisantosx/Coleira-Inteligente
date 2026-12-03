@@ -1,0 +1,272 @@
+[
+ {
+  "id": "p1_case_base",
+  "num": "1",
+  "nome": "Case: base",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "p2_case_tampa",
+  "num": "2",
+  "nome": "Case: tampa (logo gravada)",
+  "sobe": [
+   0,
+   0,
+   78
+  ]
+ },
+ {
+  "id": "p2_logo",
+  "num": "2",
+  "nome": "Logo gravada (pinte o fundo, opcional)",
+  "sobe": [
+   0,
+   0,
+   78
+  ]
+ },
+ {
+  "id": "p1_nome",
+  "num": "1",
+  "nome": "Nome gravado na lateral",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "p3_bandeja",
+  "num": "3",
+  "nome": "Bandeja isolante",
+  "sobe": [
+   0,
+   0,
+   16
+  ]
+ },
+ {
+  "id": "c4_bateria",
+  "num": "C4",
+  "nome": "Bateria LiPo 803040",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "c5_carregador",
+  "num": "C5",
+  "nome": "Carregador TP4056 USB-C",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "c6_chave",
+  "num": "C6",
+  "nome": "Chave liga/desliga",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "c1_esp32",
+  "num": "C1",
+  "nome": "ESP32 DevKit (USB na ponta)",
+  "sobe": [
+   0,
+   0,
+   30
+  ]
+ },
+ {
+  "id": "c1_esp32_modulo",
+  "num": "C1",
+  "nome": "ESP32 DevKit (USB na ponta)",
+  "sobe": [
+   0,
+   0,
+   30
+  ]
+ },
+ {
+  "id": "c2_gps",
+  "num": "C2",
+  "nome": "GPS NEO-6M",
+  "sobe": [
+   0,
+   0,
+   46
+  ]
+ },
+ {
+  "id": "c2_gps_modulo",
+  "num": "C2",
+  "nome": "GPS NEO-6M",
+  "sobe": [
+   0,
+   0,
+   46
+  ]
+ },
+ {
+  "id": "c3_antena",
+  "num": "C3",
+  "nome": "Antena do GPS (colada sob a tampa)",
+  "sobe": [
+   0,
+   0,
+   62
+  ]
+ },
+ {
+  "id": "c7_led",
+  "num": "C7",
+  "nome": "LED 5 mm",
+  "sobe": [
+   0,
+   0,
+   78
+  ]
+ },
+ {
+  "id": "qr",
+  "num": "QR",
+  "nome": "Adesivo QR 22 mm",
+  "sobe": [
+   0,
+   0,
+   78
+  ]
+ },
+ {
+  "id": "m_parafusos_case",
+  "num": "M2",
+  "nome": "4 parafusos M2 × 8",
+  "sobe": [
+   0,
+   0,
+   96
+  ]
+ },
+ {
+  "id": "v_velcro_case",
+  "num": "V",
+  "nome": "Tira de velcro da case",
+  "sobe": [
+   0,
+   0,
+   -14
+  ]
+ },
+ {
+  "id": "p4_capsula_base",
+  "num": "4",
+  "nome": "Cápsula do sensor: base",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "c8_max30102",
+  "num": "C8",
+  "nome": "MAX30102 (sensor virado para a janela)",
+  "sobe": [
+   0,
+   0,
+   10
+  ]
+ },
+ {
+  "id": "p5_capsula_tampa",
+  "num": "5",
+  "nome": "Cápsula do sensor: tampa",
+  "sobe": [
+   0,
+   0,
+   20
+  ]
+ },
+ {
+  "id": "m_parafusos_capsula",
+  "num": "M2",
+  "nome": "4 parafusos M2 × 6",
+  "sobe": [
+   0,
+   0,
+   32
+  ]
+ },
+ {
+  "id": "v_velcro_capsula",
+  "num": "V",
+  "nome": "Tira de velcro da cápsula",
+  "sobe": [
+   0,
+   0,
+   -14
+  ]
+ },
+ {
+  "id": "cabo",
+  "num": "Cabo",
+  "nome": "Cabo de 4 vias (VIN, GND, SDA, SCL)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "p6_clipe_1",
+  "num": "6",
+  "nome": "Clipe de alça (morde a borda da fita)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "p6_clipe_2",
+  "num": "6",
+  "nome": "Clipe de alça (morde a borda da fita)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "p6_clipe_3",
+  "num": "6",
+  "nome": "Clipe de alça (morde a borda da fita)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "p6_clipe_4",
+  "num": "6",
+  "nome": "Clipe de alça (morde a borda da fita)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ }
+]

@@ -44,6 +44,17 @@
 #define PINO_LED       25
 #define PINO_BATERIA   34   // divisor 100k/100k
 
+// --- Sensor de presenca provisorio (sem MAX30102) ---
+// Um HC-SR04 no lugar do MAX30102: algo a ate PRESENCA_ATE_CM do sensor = "coleira no pet".
+// Os batimentos passam a ser FICTICIOS: o app e o Telegram mostram "ficticio", e eles nao
+// entram no aprendizado de saude nem geram alerta. SO NA BANCADA: o HC-SR04 emite 40 kHz,
+// som que caes e gatos escutam, e o pelo absorve o eco. Nunca coloque no animal.
+// HC-SR04 de 5 V: VCC no VIN da ESP32 e ECHO por um divisor (1k do ECHO ao pino, 2k do pino ao GND).
+// #define PRESENCA_ULTRASSOM   (hoje ja vem ligado no .ino; defina MONTAGEM_FINAL para usar o MAX30102 e a bateria)
+// #define PINO_TRIG          26
+// #define PINO_ECHO          27
+// #define PRESENCA_ATE_CM     8
+
 // --- Ajustes ---
 #define LIMIAR_PRESENCA_IR   30000  // IR acima disso = coleira encostada no pet (ajuste com o monitor serial)
 #define BATERIA_BAIXA_PCT       15

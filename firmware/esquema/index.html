@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Esquema de ligações Vitalar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: folha de bancada, objetiva, para montar com o ferro de solda do lado
+   IDEA: o esquema impresso que vem colado na tampa da caixa de um kit eletrônico
+   PICTURE: o esquema completo, com fios coloridos na cor sugerida para cada ligação
+   COLOUR and TYPE: verde Vitalar no topo, papel claro, cores de fio como única cor forte; Archivo
+   LAYOUT: título curto, esquema grande, aviso de alimentação, tabela fio a fio, conferência antes de ligar */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f6f4,#0f1813);--papel:light-dark(#ffffff,#16231c);--ink:light-dark(#1b2a22,#e6efe9);
+--suave:light-dark(#566a60,#a4b6ac);--linha:light-dark(#d6e1da,#2a3b32);--verde:#1f4d36;--lima:#cfe03a;
+--pcb:light-dark(#24323b,#0b1216);--pcbtxt:#e9f0f3;--caixa:light-dark(#eef3f0,#1d2c24);
+--f-pwr:#d0342c;--f-gnd:light-dark(#222222,#c9d3cd);--f-tx:#d99a00;--f-rx:#2e9e5b;--f-sda:#2f6fd6;--f-scl:#8a4fd0;--f-led:#e66a1f;--f-bat:#8a5a2b;
+--alerta:light-dark(#fff4d6,#3a2f10);--alertab:#d99a00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--verde);color:#f2f7f3;padding-bottom:20px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 10px;font-weight:800;text-wrap:balance}
+header p{margin:0;max-width:68ch;color:#cfe0d6;font-size:17px}
+.palco{background:var(--verde);padding:0 max(5vw,16px) clamp(20px,3vw,36px)}
+.fig{max-width:1240px;margin:0 auto;background:var(--papel);border-radius:14px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:760px;height:auto}
+.dicam{display:none;color:#cfe0d6;font-size:14px;margin:0 0 8px}
+@media(max-width:800px){.dicam{display:block}}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 6px 2px;font-size:14px;color:var(--suave)}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.leg i{display:inline-block;width:22px;height:4px;border-radius:2px}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.1;margin:0 0 14px;font-weight:700}
+h3{font-size:18px;margin:20px 0 6px}
+p,li{max-width:72ch}
+.alerta{background:var(--alerta);border-left:5px solid var(--alertab);border-radius:8px;padding:14px 18px;margin:0 0 8px}
+.alerta b{display:block;font-size:17px;margin-bottom:4px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:24px 48px}
+table{width:100%;border-collapse:collapse;font-size:15px;background:var(--papel)}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--linha);vertical-align:top}
+th{font-weight:600;color:var(--suave);font-size:14px}
+.cor{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.cor i{width:14px;height:14px;border-radius:50%;display:inline-block;border:1px solid #0003}
+header code{background:#ffffff26;color:#fff}
+code{font-size:14px;background:var(--caixa);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+ol.chk{padding-left:1.4em;margin:0}ol.chk li{margin-bottom:10px}
+footer{color:var(--suave);font-size:14px}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--linha)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--suave)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Esquema de ligações do Vitalar</h1>
+  <p>Montagem atual, alimentada só pelo USB do notebook: ESP32 DevKit V1 com GPS NEO-6M, LED de estado e o sensor ultrassônico HC-SR04 no lugar do MAX30102, que queimou. Os pinos são os do <code>config.exemplo.h</code>; se mudar algum lá, mude aqui também.</p>
+</div></header>
+
+<div class="palco"><p class="dicam">Arraste o esquema para o lado para ver tudo.</p><div class="fig">
+<svg viewBox="110 112 970 540" role="img" aria-label="Esquema de ligações do Vitalar" font-family="Archivo, system-ui, sans-serif" font-size="13">
+  <defs>
+    <g id="terra"><line x1="0" y1="0" x2="0" y2="10" stroke="var(--f-gnd)" stroke-width="2"/><line x1="-10" y1="10" x2="10" y2="10" stroke="var(--f-gnd)" stroke-width="2"/><line x1="-6" y1="14" x2="6" y2="14" stroke="var(--f-gnd)" stroke-width="2"/><line x1="-2" y1="18" x2="2" y2="18" stroke="var(--f-gnd)" stroke-width="2"/></g>
+  </defs>
+
+  <!-- ===== ESP32 ===== -->
+  <rect x="470" y="122" width="180" height="410" rx="10" fill="var(--pcb)"/>
+  <rect x="520" y="130" width="80" height="22" rx="3" fill="#56636b"/>
+  <text x="560" y="145" text-anchor="middle" fill="var(--pcbtxt)" font-size="11">antena Wi-Fi</text>
+  <text x="560" y="300" text-anchor="middle" fill="var(--pcbtxt)" font-size="15" font-weight="700">ESP32</text>
+  <text x="560" y="318" text-anchor="middle" fill="var(--pcbtxt)" font-size="12">DevKit V1, 30 pinos</text>
+  <rect x="535" y="520" width="50" height="22" rx="3" fill="#a9b3b8"/>
+  
+  <g font-size="11.5" fill="#9fb0b8">
+    <text x="482" y="172">EN</text><text x="482" y="196">VP 36</text><text x="482" y="220">VN 39</text>
+    <text x="482" y="268">35</text><text x="482" y="292">32</text><text x="482" y="316">33</text>
+    <text x="482" y="412">14</text><text x="482" y="436">12</text><text x="482" y="460">13</text>
+    <text x="638" y="172" text-anchor="end">23</text><text x="638" y="220" text-anchor="end">TX0</text><text x="638" y="244" text-anchor="end">RX0</text>
+    <text x="638" y="196" text-anchor="end">22</text><text x="638" y="268" text-anchor="end">21</text><text x="638" y="292" text-anchor="end">19</text><text x="638" y="316" text-anchor="end">18</text><text x="638" y="340" text-anchor="end">5</text>
+    <text x="638" y="412" text-anchor="end">4</text><text x="638" y="436" text-anchor="end">2</text><text x="638" y="460" text-anchor="end">15</text>
+  </g>
+  <g font-size="12.5" font-weight="700" fill="var(--pcbtxt)">
+    <text x="482" y="244" fill="#9fb0b8" font-weight="400">34</text><text x="482" y="340">25 (LED)</text><text x="482" y="484">GND</text><text x="482" y="508">VIN (5 V)</text><text x="482" y="364">26 (TRIG)</text><text x="482" y="388">27 (ECHO)</text>
+    
+    <text x="638" y="364" text-anchor="end">17 (TX2)</text><text x="638" y="388" text-anchor="end">16 (RX2)</text>
+    <text x="638" y="484" text-anchor="end">GND</text><text x="638" y="508" text-anchor="end">3V3</text>
+  </g>
+  <g fill="#c8a850">
+    <circle cx="470" cy="336" r="5"/><circle cx="470" cy="360" r="5"/><circle cx="470" cy="384" r="5"/><circle cx="470" cy="480" r="5"/><circle cx="470" cy="504" r="5"/>
+    <circle cx="650" cy="360" r="5"/><circle cx="650" cy="384" r="5"/><circle cx="650" cy="480" r="5"/><circle cx="650" cy="504" r="5"/>
+  </g>
+
+  <!-- ===== GPS ===== -->
+  <text x="830" y="308" fill="var(--ink)" font-weight="700" font-size="14">GPS NEO-6M</text>
+  <text x="926" y="308" fill="var(--suave)" font-size="12">GY-GPS6MV2</text>
+  <rect x="820" y="316" width="200" height="116" rx="8" fill="#1f5c98"/>
+  <g fill="#e6f0fb" font-size="12.5" font-weight="700"><text x="834" y="340">VCC</text><text x="834" y="364">RX</text><text x="834" y="388">TX</text><text x="834" y="412">GND</text></g>
+  <rect x="940" y="345" width="62" height="62" rx="4" fill="#d9c79a"/><circle cx="971" cy="376" r="9" fill="#b8a676"/>
+  <text x="971" y="448" text-anchor="middle" fill="var(--suave)" font-size="12">antena cerâmica (u.FL)</text>
+
+  <!-- ===== fios do lado direito ===== -->
+  <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M650 360H820" stroke="var(--f-rx)"/>
+    <path d="M650 384H820" stroke="var(--f-tx)"/>
+    <path d="M650 504H740V336H820" stroke="var(--f-pwr)"/>
+    <path d="M650 480H770V408H820" stroke="var(--f-gnd)"/>
+  </g>
+  
+  <g font-size="11.5" fill="var(--suave)">
+    
+    <text x="664" y="353">TX → RX</text><text x="664" y="401">RX ← TX</text>
+    <text x="664" y="524">3,3 V</text>
+  </g>
+
+  <!-- ===== LED (GPIO25) ===== -->
+  <g fill="none" stroke="var(--f-led)" stroke-width="3" stroke-linecap="round"><path d="M470 336H330"/><path d="M270 336H240"/></g>
+  <rect x="270" y="327" width="60" height="18" rx="3" fill="var(--papel)" stroke="var(--ink)" stroke-width="1.5"/>
+  <text x="300" y="318" text-anchor="middle" fill="var(--ink)" font-size="12.5">220 Ω</text>
+  <path d="M240 322V350L214 336Z" fill="var(--f-led)"/><path d="M212 322V350" stroke="var(--f-led)" stroke-width="3"/>
+  <path d="M232 318l8-12M222 318l8-12" stroke="var(--f-led)" stroke-width="1.5"/>
+  <path d="M212 336H190V350" fill="none" stroke="var(--f-gnd)" stroke-width="3" stroke-linecap="round"/>
+  <use href="#terra" x="190" y="350"/>
+  <text x="150" y="296" fill="var(--ink)" font-size="12.5">LED 5 mm <tspan fill="var(--suave)" font-size="11.5">(perna longa no resistor)</tspan></text>
+
+  <!-- ===== HC-SR04 (provisório) ===== -->
+  <rect x="150" y="470" width="180" height="92" rx="8" fill="#1f5c98"/>
+  <g fill="#e6f0fb" font-size="11.5" font-weight="700" text-anchor="middle"><text x="180" y="488">VCC</text><text x="220" y="488">TRIG</text><text x="260" y="488">ECHO</text><text x="300" y="488">GND</text></g>
+  <circle cx="205" cy="518" r="17" fill="#c9ced2"/><circle cx="205" cy="518" r="11" fill="#7f878d"/>
+  <circle cx="275" cy="518" r="17" fill="#c9ced2"/><circle cx="275" cy="518" r="11" fill="#7f878d"/>
+  <text x="240" y="553" text-anchor="middle" fill="#e6f0fb" font-size="12" font-weight="700">HC-SR04 (provisório)</text>
+  <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M220 470V360H470" stroke="var(--f-scl)"/>
+    <path d="M260 470V450M260 410V384H470" stroke="var(--f-sda)"/>
+    <path d="M430 384V400" stroke="var(--f-sda)"/>
+    <path d="M430 440V480H470" stroke="var(--f-gnd)"/>
+    <path d="M180 470V456H140V578H455V504H470" stroke="var(--f-pwr)"/>
+    <path d="M300 470V460" stroke="var(--f-gnd)"/>
+  </g>
+  <path d="M290 460H310M294 456H306M298 452H302" stroke="var(--f-gnd)" stroke-width="2"/>
+  <circle cx="430" cy="384" r="4.5" fill="var(--f-sda)"/>
+  <rect x="251" y="410" width="18" height="40" rx="3" fill="var(--papel)" stroke="var(--ink)" stroke-width="1.5"/>
+  <rect x="421" y="400" width="18" height="40" rx="3" fill="var(--papel)" stroke="var(--ink)" stroke-width="1.5"/>
+  <text x="276" y="434" fill="var(--ink)" font-size="12.5">R1 1 kΩ</text>
+  <text x="414" y="424" text-anchor="end" fill="var(--ink)" font-size="12.5">R2 2 kΩ</text>
+  <text x="300" y="594" fill="var(--suave)" font-size="11.5">5 V do VIN para o VCC</text>
+
+  <!-- ===== USB do notebook ===== -->
+  <path d="M560 542V600H780" fill="none" stroke="var(--f-pwr)" stroke-width="5" stroke-linecap="round"/>
+  <rect x="780" y="572" width="180" height="62" rx="10" fill="var(--caixa)" stroke="var(--ink)" stroke-width="1.5"/>
+  <text x="870" y="600" text-anchor="middle" fill="var(--ink)" font-weight="700" font-size="14">Notebook</text>
+  <text x="870" y="618" text-anchor="middle" fill="var(--suave)" font-size="12">porta USB</text>
+  <text x="670" y="592" text-anchor="middle" fill="var(--ink)" font-size="12.5">cabo USB de dados</text>
+  <text x="670" y="620" text-anchor="middle" fill="var(--suave)" font-size="11.5">alimenta e grava o firmware</text>
+</svg>
+<div class="leg">
+  <span><i style="background:var(--f-pwr)"></i>alimentação (3,3 V e USB)</span><span><i style="background:var(--f-gnd)"></i>GND</span>
+  <span><i style="background:var(--f-tx)"></i>GPS TX → 16</span><span><i style="background:var(--f-rx)"></i>17 → GPS RX</span>
+  <span><i style="background:var(--f-scl)"></i>TRIG</span><span><i style="background:var(--f-sda)"></i>ECHO</span>
+  <span><i style="background:var(--f-led)"></i>LED</span>
+  <span>Fios que se cruzam sem bolinha não estão ligados.</span>
+</div>
+</div></div>
+
+<section class="band"><div class="wrap">
+  <div class="alerta">
+    <b>No config.h, ligue a alimentação por USB</b>
+    Descomente <code>#define ALIMENTACAO_USB</code>. Sem bateria, o pino 34 fica solto e daria leituras aleatórias, com alertas falsos de "bateria baixa". Com essa linha, a placa não lê a bateria e o app mostra "USB" no lugar da porcentagem. No modo demonstração (<code>MODO_DEMO</code>) isso já vem ligado.
+  </div>
+  <p style="color:var(--suave);font-size:15px;margin:0">Use um cabo USB de dados (alguns cabos só carregam e não deixam gravar) ligado direto na porta do notebook, sem hub. A placa com GPS e Wi-Fi puxa picos de corrente, e hubs sem fonte podem fazer a ESP32 reiniciar.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Sobre o HC-SR04 provisório</h2>
+  <p>Enquanto o MAX30102 novo não chega, um sensor ultrassônico diz se a coleira está "no pet" (algo a até 8 cm na frente dele) e o batimento passa a ser fictício. Ligue <code>#define PRESENCA_ULTRASSOM</code> no <code>config.h</code>. Os pinos 21 e 22, que eram do MAX30102, ficam livres até ele ser trocado.</p>
+  <table class="stack">
+    <thead><tr><th>HC-SR04</th><th>Liga em</th><th>Observação</th></tr></thead>
+    <tbody>
+      <tr><td><b>VCC</b></td><td>ESP32 VIN</td><td>o VIN entrega os 5 V do USB, que o HC-SR04 precisa</td></tr>
+      <tr><td><b>TRIG</b></td><td>ESP32 GPIO26</td><td>direto, sem resistor</td></tr>
+      <tr><td><b>ECHO</b></td><td>R1 1 kΩ → GPIO27, e R2 2 kΩ do GPIO27 ao GND</td><td>o ECHO sai com 5 V; o divisor baixa para cerca de 3,3 V, o máximo que a ESP32 aceita</td></tr>
+      <tr><td><b>GND</b></td><td>GND</td><td></td></tr>
+    </tbody>
+  </table>
+  <div class="alerta" style="margin-top:16px">
+    <b>Só na bancada, nunca no animal</b>
+    O HC-SR04 emite um som de 40 kHz. Pessoas não ouvem, mas cães ouvem até cerca de 45 kHz e gatos até mais, então ele incomodaria o pet. Além disso, o pelo absorve o som e a leitura falha. Use a mão ou um objeto na frente do sensor para simular "coleira no pet".
+  </div>
+  <p style="color:var(--suave);font-size:15px;margin:0">Se o seu módulo for o HC-SR04P ou o RCWL-1601 (versões de 3,3 V), ligue o VCC no 3V3 e o ECHO direto no GPIO27, sem o divisor. Os pinos podem ser mudados no <code>config.h</code> (<code>PINO_TRIG</code>, <code>PINO_ECHO</code>, <code>PRESENCA_ATE_CM</code>).</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Ligações, fio a fio</h2>
+  <table class="stack">
+    <thead><tr><th>De</th><th>Para</th><th>Fio</th><th>Observação</th></tr></thead>
+    <tbody id="tab"></tbody>
+  </table>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap grid2">
+  <div>
+    <h2>Antes de ligar pela primeira vez</h2>
+    <ol class="chk">
+      <li><b>Antes de plugar,</b> meça com o multímetro (modo continuidade) entre 3V3 e GND. Não pode apitar.</li>
+      <li><b>Confira o cruzamento do GPS:</b> o TX do GPS vai no 16 e o RX do GPS vai no 17.</li>
+      <li><b>Confira o LED:</b> perna longa no resistor, perna curta no GND.</li>
+      <li><b>Confira o divisor do ECHO</b> antes de plugar: o resistor de 1 kΩ vai entre o ECHO e o GPIO27, e o de 2 kΩ entre o GPIO27 e o GND. Invertidos, chegam quase 5 V no pino.</li>
+      <li><b>Plugue no notebook</b> e abra o Monitor Serial a 115200. O LED pisca três vezes ao iniciar e o app mostra "USB" no lugar da bateria.</li>
+    </ol>
+  </div>
+  <div>
+    <h2>Pontos de atenção</h2>
+    <h3>GPS dentro de casa</h3>
+    <p>Ligado no notebook, a placa fica onde o notebook está. Para o GPS pegar sinal, deixe a antena perto de uma janela, com a face cerâmica para cima; o primeiro sinal pode levar alguns minutos. Em ambiente fechado, use o modo demonstração.</p>
+    <h3>Sensor esquentando</h3>
+    <p>O MAX30102 deve ficar só morno. Se esquentar, desligue o USB na hora e confira as ligações pelos nomes impressos na placa, não pela posição. Os pinos RD, IRD e INT ficam livres: RD e IRD ligam direto nos LEDs do sensor. Ele encosta na pele do pet, então só vai para o peitoral depois de 30 minutos ligado na bancada sem aquecer.</p>
+    <h3>MAX30102 roxo</h3>
+    <p>Algumas placas vêm com os resistores do I²C ligados em 1,8 V. Se o Monitor Serial não encontrar o sensor, mude o jumper de solda da placa para 3,3 V.</p>
+    <h3>Cabo do sensor</h3>
+    <p>4 vias (3V3, GND, SDA, SCL), cerca de 35 cm, passando pela saída lateral da case. Torça os fios SDA e SCL com o GND para reduzir interferência.</p>
+    <h3>Na case</h3>
+    <p>A case conta com a ESP32 e o GPS sem barra de pinos: solde os fios direto nas ilhas. Sem bateria, o espaço dela, o furo do carregador e o rasgo da chave ficam vazios; o cabo USB entra pela abertura da ponta da frente.</p>
+    <h3>Se um dia usar bateria</h3>
+    <p>Aí entram o TP4056, a chave e o divisor no pino 34, e a linha <code>ALIMENTACAO_USB</code> sai do config.h. Peça o esquema da versão com bateria antes de montar: ela tem um cuidado com o USB que esta versão não precisa.</p>
+  </div>
+</div></section>
+
+<footer class="band" style="padding-top:0"><div class="wrap">Pinos de <code>firmware/coleira_esp32/config.exemplo.h</code>: <code>PINO_GPS_RX 16</code>, <code>PINO_GPS_TX 17</code>, <code>PINO_SDA 21</code>, <code>PINO_SCL 22</code>, <code>PINO_LED 25</code>. Com <code>ALIMENTACAO_USB</code>, o <code>PINO_BATERIA</code> não é usado.</div></footer>
+
+<script>
+{
+const L=[
+ ['ESP32 micro-USB','porta USB do notebook','pwr','cabo USB','alimenta tudo e grava o firmware'],
+ ['ESP32 3V3','GPS VCC','pwr','vermelho','3,3 V para o GPS'],
+ ['ESP32 VIN','HC-SR04 VCC','pwr','vermelho','5 V do USB; o HC-SR04 não funciona com 3,3 V'],
+ ['ESP32 GND','GPS GND, HC-SR04 GND, R2 e LED (−)','gnd','preto','todos os GND juntos'],
+ ['ESP32 GPIO16 (RX2)','GPS TX','tx','amarelo','o GPS fala, a ESP32 escuta'],
+ ['ESP32 GPIO17 (TX2)','GPS RX','rx','verde','cruzado: TX de um no RX do outro'],
+ ['ESP32 GPIO26','HC-SR04 TRIG','scl','roxo','direto, sem resistor'],
+ ['ESP32 GPIO27','HC-SR04 ECHO, por R1 1 kΩ; e R2 2 kΩ do GPIO27 ao GND','sda','azul','o divisor baixa os 5 V do ECHO para cerca de 3,3 V'],
+ ['ESP32 GPIO25','resistor 220 Ω → LED (+)','led','laranja','perna curta (−) do LED no GND'],
+ ['ESP32 GPIO21, 22 e 34','nada','gnd','sem fio','livres até o MAX30102 novo chegar']];
+document.getElementById('tab').innerHTML=L.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td><span class="cor"><i style="background:var(--f-${r[2]})"></i>${r[3]}</span></td><td>${r[4]}</td></tr>`).join('');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,198 @@
+[
+ {
+  "arquivo": "01_case_base",
+  "nome": "Case: base",
+  "caixa": [
+   100.0,
+   44.0,
+   24.4
+  ],
+  "massa": 45.1,
+  "itens": [
+   [
+    "Medida externa",
+    "80 × 44 × 24,4 mm (104 mm com as abas)"
+   ],
+   [
+    "Espaço interno",
+    "68 × 33 × 22 mm"
+   ],
+   [
+    "Piso e paredes",
+    "piso 2,4 mm; paredes 5,5 mm nos lados e 6 mm nas pontas"
+   ],
+   [
+    "Rasgos da tira",
+    "3,6 × 27 mm, centros a 90 mm (tira de até 25 mm)"
+   ],
+   [
+    "Abertura USB-C do carregador",
+    "9,6 × 4 mm na lateral direita, rebaixo 13 × 7,5 mm"
+   ],
+   [
+    "Abertura USB da ESP32",
+    "9,8 × 4,4 mm na ponta da frente, rebaixo 12,5 × 8,5 mm"
+   ],
+   [
+    "Chave liga/desliga",
+    "6,4 × 2,8 mm na ponta de trás, rebaixo 12 × 7 mm"
+   ],
+   [
+    "Saída do cabo",
+    "Ø 4 mm na lateral esquerda + 2 rasgos para abraçadeira de 2,5 mm"
+   ],
+   [
+    "Furos da tampa",
+    "4 × Ø 1,8 mm, 12,5 mm de fundo (M2 auto-atarraxante)"
+   ],
+   [
+    "Nome gravado",
+    "32 × 6,6 mm, 0,6 mm de fundo, lateral esquerda"
+   ]
+  ]
+ },
+ {
+  "arquivo": "02_case_tampa",
+  "nome": "Case: tampa",
+  "caixa": [
+   80.0,
+   44.0,
+   4.0
+  ],
+  "massa": 10.3,
+  "itens": [
+   [
+    "Medida externa",
+    "80 × 44 × 2,4 mm (+ 1,6 mm da aba de vedação)"
+   ],
+   [
+    "Aba de vedação",
+    "2 × 66 × 1,2 × 1,6 mm, nos lados longos"
+   ],
+   [
+    "Logo gravada",
+    "22,1 × 26,8 mm, 0,6 mm de fundo, ao lado do LED"
+   ],
+   [
+    "Rebaixo do QR",
+    "22,4 × 22,4 × 0,6 mm (adesivo de 22 × 22 mm)"
+   ],
+   [
+    "Furo do LED",
+    "Ø 5,2 mm, colar Ø 6,4 × 1 mm por baixo"
+   ],
+   [
+    "Furos dos parafusos",
+    "4 × Ø 2,4 mm, escareados Ø 4,6 mm"
+   ],
+   [
+    "Seta para a cabeça",
+    "gravada na ponta da frente, 4 × 7 mm"
+   ]
+  ]
+ },
+ {
+  "arquivo": "03_bandeja_isolante",
+  "nome": "Bandeja isolante",
+  "caixa": [
+   67.0,
+   32.0,
+   1.2
+  ],
+  "massa": 3.1,
+  "itens": [
+   [
+    "Medida externa",
+    "67 × 32 × 1,2 mm"
+   ],
+   [
+    "Altura de montagem",
+    "10,7 mm acima do fundo da case (0,3 mm acima da bateria)"
+   ],
+   [
+    "Recortes para fios",
+    "5 × 9 mm (cabo e carregador), 4 × 12 mm (chave), 6 × 5 mm"
+   ]
+  ]
+ },
+ {
+  "arquivo": "04_sensor_base",
+  "nome": "Cápsula do sensor: base",
+  "caixa": [
+   54.0,
+   36.0,
+   7.2
+  ],
+  "massa": 7.9,
+  "itens": [
+   [
+    "Medida externa",
+    "34 × 29 × 7,2 mm (58 mm com as abas)"
+   ],
+   [
+    "Espaço interno",
+    "23 × 18 × 6 mm"
+   ],
+   [
+    "Janela do sensor",
+    "9 × 6 mm no piso de 1,2 mm"
+   ],
+   [
+    "Rasgos da tira",
+    "3,6 × 27 mm, centros a 44 mm"
+   ],
+   [
+    "Entrada do cabo",
+    "Ø 3,8 mm na ponta"
+   ],
+   [
+    "Furos da tampa",
+    "4 × Ø 1,8 mm (M2 × 6)"
+   ]
+  ]
+ },
+ {
+  "arquivo": "05_sensor_tampa",
+  "nome": "Cápsula do sensor: tampa",
+  "caixa": [
+   34.0,
+   29.0,
+   1.6
+  ],
+  "massa": 1.9,
+  "itens": [
+   [
+    "Medida externa",
+    "34 × 29 × 1,6 mm"
+   ],
+   [
+    "Furos dos parafusos",
+    "4 × Ø 2,4 mm, escareados Ø 4,2 mm"
+   ]
+  ]
+ },
+ {
+  "arquivo": "06_clipe_alca_x4",
+  "nome": "Clipe de alça (imprima 4)",
+  "caixa": [
+   11.6,
+   10.5,
+   8.0
+  ],
+  "massa": 0.6,
+  "itens": [
+   [
+    "Medida externa",
+    "11,6 × 10,5 × 8 mm"
+   ],
+   [
+    "Vão do grampo",
+    "1,6 mm (aperta fita de 2 mm), 10 mm de profundidade"
+   ],
+   [
+    "Passagem do cabo",
+    "Ø 3,7 mm, abertura de encaixe de 2,2 mm"
+   ]
+  ]
+ }
+]

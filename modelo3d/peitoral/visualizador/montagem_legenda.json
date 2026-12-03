@@ -1,0 +1,342 @@
+[
+ {
+  "id": "p1_case_base",
+  "num": "1",
+  "nome": "Case: base",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "p2_case_tampa",
+  "num": "2",
+  "nome": "Case: tampa (logo gravada)",
+  "sobe": [
+   0,
+   0,
+   78
+  ]
+ },
+ {
+  "id": "p2_logo",
+  "num": "2",
+  "nome": "Logo gravada (pinte o fundo, opcional)",
+  "sobe": [
+   0,
+   0,
+   78
+  ]
+ },
+ {
+  "id": "p1_nome",
+  "num": "1",
+  "nome": "Nome gravado na lateral",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "c2_gps",
+  "num": "C2",
+  "nome": "GPS NEO-6M",
+  "sobe": [
+   0,
+   0,
+   46
+  ]
+ },
+ {
+  "id": "c2_gps_modulo",
+  "num": "C2",
+  "nome": "GPS NEO-6M",
+  "sobe": [
+   0,
+   0,
+   46
+  ]
+ },
+ {
+  "id": "c3_antena",
+  "num": "C3",
+  "nome": "Antena do GPS (colada sob a tampa)",
+  "sobe": [
+   0,
+   0,
+   62
+  ]
+ },
+ {
+  "id": "c7_led",
+  "num": "C7",
+  "nome": "LED 5 mm",
+  "sobe": [
+   0,
+   0,
+   78
+  ]
+ },
+ {
+  "id": "qr",
+  "num": "QR",
+  "nome": "Adesivo QR 22 mm",
+  "sobe": [
+   0,
+   0,
+   78
+  ]
+ },
+ {
+  "id": "m_parafusos_case",
+  "num": "M2",
+  "nome": "4 parafusos M2 × 8",
+  "sobe": [
+   0,
+   0,
+   96
+  ]
+ },
+ {
+  "id": "v_velcro_case",
+  "num": "V",
+  "nome": "Tira de velcro da case",
+  "sobe": [
+   0,
+   0,
+   -14
+  ]
+ },
+ {
+  "id": "c8_hcsr04",
+  "num": "HC",
+  "nome": "HC-SR04 na bancada (provisório, fora da coleira)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "c8_hcsr04_transd",
+  "num": "HC",
+  "nome": "HC-SR04 na bancada (provisório, fora da coleira)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "cabo",
+  "num": "Cabo",
+  "nome": "Cabo de 4 vias (VCC, TRIG, ECHO, GND)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "p3_bandeja",
+  "num": "3",
+  "nome": "Bandeja isolante, direto no piso",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "c1_esp32",
+  "num": "C1",
+  "nome": "ESP32 DevKit, em pé sobre os próprios pinos",
+  "sobe": [
+   0,
+   0,
+   30
+  ]
+ },
+ {
+  "id": "c1_esp32_modulo",
+  "num": "C1",
+  "nome": "ESP32 DevKit, em pé sobre os próprios pinos",
+  "sobe": [
+   0,
+   0,
+   30
+  ]
+ },
+ {
+  "id": "c1_esp32_pinos",
+  "num": "C1",
+  "nome": "Pinos da ESP32 (por baixo: HC-SR04 e R2; ponta de cima: GPS e LED)",
+  "sobe": [
+   0,
+   0,
+   30
+  ]
+ },
+ {
+  "id": "c1_esp32_barras",
+  "num": "C1",
+  "nome": "Barra de plástico dos pinos",
+  "sobe": [
+   0,
+   0,
+   30
+  ]
+ },
+ {
+  "id": "c9_usb",
+  "num": "USB",
+  "nome": "Cabo USB para o notebook",
+  "sobe": [
+   0,
+   0,
+   30
+  ]
+ },
+ {
+  "id": "c9_usb_cabo",
+  "num": "USB",
+  "nome": "Cabo USB para o notebook",
+  "sobe": [
+   0,
+   0,
+   30
+  ]
+ },
+ {
+  "id": "f_hc_trig",
+  "num": "F",
+  "nome": "Fio TRIG: HC-SR04 → GPIO26 (lateral do pino, por baixo)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "f_hc_echo",
+  "num": "F",
+  "nome": "Fio ECHO: HC-SR04 → R1 (fora da case) → GPIO27 (por baixo)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "f_hc_gnd",
+  "num": "F",
+  "nome": "Fio GND: HC-SR04 → GND do lado do furo (por baixo)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "f_hc_vcc",
+  "num": "F",
+  "nome": "Fio VCC: HC-SR04 → VIN, 5 V do USB (por baixo)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "f_gps_vcc",
+  "num": "F",
+  "nome": "Fio VCC do GPS → 3V3 (ponta do pino, por cima)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "f_gps_rx",
+  "num": "F",
+  "nome": "Fio RX do GPS → GPIO17 / TX2 (ponta do pino, por cima)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "f_gps_tx",
+  "num": "F",
+  "nome": "Fio TX do GPS → GPIO16 / RX2 (ponta do pino, por cima)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "f_gps_gnd",
+  "num": "F",
+  "nome": "Fio GND do GPS → GND do lado oposto (ponta do pino, por cima)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "f_led_mais",
+  "num": "F",
+  "nome": "Fio do LED (+), com resistor de 220 Ω → GPIO25 (ponta do pino, por cima)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "f_led_menos",
+  "num": "F",
+  "nome": "Fio do LED (−) → GND do lado do furo (ponta do pino, por cima)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "r2",
+  "num": "R",
+  "nome": "R2 2 kΩ (1/8 W) por baixo, entre os pinos 27 e GND",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "led_res",
+  "num": "R",
+  "nome": "Resistor 220 Ω na perna + do LED (termorretrátil)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "id": "r1",
+  "num": "R",
+  "nome": "R1 1 kΩ no fio do ECHO, antes do furo (termorretrátil)",
+  "sobe": [
+   0,
+   0,
+   0
+  ]
+ }
+]
