@@ -70,18 +70,15 @@ export function pedirLocalizacao(opcoes = {}) {
     const temGeo = 'geolocation' in navigator;
     const estado = seguro && temGeo ? await estadoPermissao() : 'denied';
 
-    // já permitido antes: não incomoda com o aviso, só lê
-    if (estado === 'granted') {
-      try { const p = await lerPosicao(); return resolver(paraResultado(p)); }
-      catch (e) { /* cai no aviso, que explica o erro */ abrir(e); return; }
-    }
-    abrir(null);
+    // Já permitido antes: a janela abre mostrando "procurando" (com a opção de usar a
+    // posição da coleira), em vez de ficar alguns segundos sem nenhum sinal na tela.
+    abrir(null, estado === 'granted');
 
     function paraResultado(p) {
       return { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), precisao: Math.round(p.coords.accuracy), origem: 'aparelho' };
     }
 
-    function abrir(erroInicial) {
+    function abrir(erroInicial, automatico = false) {
       const d = document.createElement('dialog');
       d.className = 'dialogo dialogo-passo dialogo-local';
       d.setAttribute('aria-labelledby', 'dlgLocalTitulo');
@@ -119,6 +116,8 @@ export function pedirLocalizacao(opcoes = {}) {
       } else if (estado === 'denied') {
         mostrarBloqueio('A localização está <b>bloqueada</b> para este site. Para liberar:', comoDesbloquear());
         btn.textContent = 'Tentar de novo';
+      } else if (automatico) {
+        texto.textContent = motivo;
       } else {
         texto.textContent = motivo + ' Ao tocar em "Permitir localização", o navegador vai perguntar: escolha "Permitir".';
       }
@@ -130,8 +129,13 @@ export function pedirLocalizacao(opcoes = {}) {
       btn.addEventListener('click', async () => {
         btn.disabled = true;
         st.textContent = 'Procurando a sua posição… (pode levar até 30 segundos)'; st.className = 'qr-status';
-        try { fim(paraResultado(await lerPosicao())); }
+        try {
+          const limite = new Promise((_, n) => setTimeout(() => n({ code: 3 }), 35000));
+          const p = await Promise.race([lerPosicao(), limite]);
+          if (!resolvido) fim(paraResultado(p));
+        }
         catch (e) {
+          if (resolvido || !d.isConnected) return;
           btn.disabled = false; btn.textContent = 'Tentar de novo';
           st.textContent = e.code === 1 ? (posColeira ? 'Enquanto isso, você pode usar a posição da coleira.' : '')
             : mensagemErro(e) + (posColeira ? ' Você pode usar a posição da coleira.' : '');
@@ -145,6 +149,7 @@ export function pedirLocalizacao(opcoes = {}) {
       d.addEventListener('close', () => { d.remove(); if (!resolvido) rejeitar(new Error('cancelado')); });
       d.showModal();
       (btn.hidden ? d.querySelector('[data-fechar]') : btn).focus();
+      if (automatico && !btn.hidden) btn.click();
     }
   });
 }
