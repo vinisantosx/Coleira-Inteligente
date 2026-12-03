@@ -23,13 +23,13 @@ function lerUmaVez(opcoes) {
   return new Promise((ok, erro) => navigator.geolocation.getCurrentPosition(ok, erro, opcoes));
 }
 
-// 1ª tentativa: GPS (preciso). Se demorar ou falhar, 2ª: Wi-Fi/rede (aceita posição de até 5 min).
+// 1ª tentativa: GPS (preciso). Se demorar ou falhar, 2ª: Wi-Fi/rede (aceita posição de até 1 min).
 async function lerPosicao() {
   try {
-    return await lerUmaVez({ enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+    return await lerUmaVez({ enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
   } catch (e) {
     if (e.code === 1) throw e;              // negado: tentar de novo não adianta
-    return await lerUmaVez({ enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 });
+    return await lerUmaVez({ enableHighAccuracy: false, timeout: 20000, maximumAge: 60000 });
   }
 }
 
