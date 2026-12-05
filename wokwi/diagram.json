@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "author": "Vitalar",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-hc-sr04", "id": "ultra", "top": -150, "left": 220, "attrs": { "distance": "5" } },
+    { "type": "wokwi-led", "id": "led", "top": -110, "left": -110, "attrs": { "color": "red" } },
+    { "type": "wokwi-resistor", "id": "r_led", "top": -20, "left": -130, "attrs": { "value": "220" } }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "ultra:VCC", "esp:5V", "red", [] ],
+    [ "ultra:GND", "esp:GND.1", "black", [] ],
+    [ "ultra:TRIG", "esp:26", "purple", [] ],
+    [ "ultra:ECHO", "esp:27", "blue", [] ],
+    [ "esp:25", "r_led:2", "orange", [] ],
+    [ "r_led:1", "led:A", "orange", [] ],
+    [ "led:C", "esp:GND.2", "black", [] ]
+  ],
+  "dependencies": {}
+}
